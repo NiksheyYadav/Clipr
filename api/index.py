@@ -1,69 +1,94 @@
 """
-Clipr - Vercel Serverless Function Entry Point
+Clipr - Vercel Serverless Function
 
-This file serves as the entry point for Vercel's Python serverless functions.
+Self-contained Flask app for Vercel deployment.
 """
 import os
-import sys
-
-# Add parent directory to path for imports
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from flask import Flask, request, jsonify, send_from_directory
-from flask_cors import CORS
+import re
+from flask import Flask, request, jsonify, send_file, Response
 
 # Initialize Flask app
-app = Flask(__name__, static_folder='../static')
-CORS(app)
+app = Flask(__name__)
 
-# Import configuration (with defaults for Vercel)
-try:
-    from config import VIDEO_QUALITIES, AUDIO_QUALITIES
-except ImportError:
-    VIDEO_QUALITIES = ["2160p", "1440p", "1080p", "720p", "480p", "360p", "144p"]
-    AUDIO_QUALITIES = ["320kbps", "192kbps", "128kbps"]
+# ============== Validators (inline) ==============
+
+def is_valid_youtube_url(url):
+    """Validate YouTube URL."""
+    patterns = [
+        r'^(https?://)?(www\.)?youtube\.com/watch\?v=[\w-]{11}',
+        r'^(https?://)?(www\.)?youtube\.com/shorts/[\w-]{11}',
+        r'^(https?://)?(www\.)?youtu\.be/[\w-]{11}',
+        r'^(https?://)?(www\.)?youtube\.com/playlist\?list=[\w-]+',
+    ]
+    return any(re.match(pattern, url) for pattern in patterns)
+
+
+def format_duration(seconds):
+    """Format duration."""
+    if not seconds:
+        return "0:00"
+    hours, remainder = divmod(int(seconds), 3600)
+    minutes, secs = divmod(remainder, 60)
+    if hours > 0:
+        return f"{hours}:{minutes:02d}:{secs:02d}"
+    return f"{minutes}:{secs:02d}"
+
 
 # ============== Static Files ==============
 
 @app.route('/')
 def index():
     """Serve the main web UI."""
-    return send_from_directory('../static', 'index.html')
+    static_path = os.path.join(os.path.dirname(__file__), '..', 'static', 'index.html')
+    if os.path.exists(static_path):
+        return send_file(static_path)
+    return "<h1>Clipr</h1><p>Static files not found.</p>"
 
 
 @app.route('/static/<path:filename>')
 def serve_static(filename):
     """Serve static files."""
-    return send_from_directory('../static', filename)
+    static_dir = os.path.join(os.path.dirname(__file__), '..', 'static')
+    file_path = os.path.join(static_dir, filename)
+    if os.path.exists(file_path):
+        return send_file(file_path)
+    return "Not found", 404
 
 
 @app.route('/static/css/<path:filename>')
 def serve_css(filename):
     """Serve CSS files."""
-    return send_from_directory('../static/css', filename)
+    css_dir = os.path.join(os.path.dirname(__file__), '..', 'static', 'css')
+    file_path = os.path.join(css_dir, filename)
+    if os.path.exists(file_path):
+        return send_file(file_path, mimetype='text/css')
+    return "Not found", 404
 
 
 @app.route('/static/js/<path:filename>')
 def serve_js(filename):
     """Serve JS files."""
-    return send_from_directory('../static/js', filename)
+    js_dir = os.path.join(os.path.dirname(__file__), '..', 'static', 'js')
+    file_path = os.path.join(js_dir, filename)
+    if os.path.exists(file_path):
+        return send_file(file_path, mimetype='application/javascript')
+    return "Not found", 404
 
 
 # ============== API Endpoints ==============
 
 @app.route('/api/info', methods=['POST'])
 def get_video_info():
-    """
-    Get video metadata from URL.
-    """
+    """Get video metadata from URL."""
     try:
         from pytubefix import YouTube
-        from utils.validators import is_valid_youtube_url, format_duration
-    except ImportError:
-        # Fallback for missing imports
-        return jsonify({'error': 'Server configuration error'}), 500
+    except ImportError as e:
+        return jsonify({'error': f'Import error: {str(e)}'}), 500
 
     data = request.get_json()
+    if not data:
+        return jsonify({'error': 'No JSON data provided'}), 400
+    
     url = data.get('url', '').strip()
     
     if not url:
@@ -103,19 +128,16 @@ def get_video_info():
 
 @app.route('/api/download', methods=['POST'])
 def get_download_url():
-    """
-    Get direct download URL for a video.
-    
-    Note: On Vercel (serverless), we can't download files to disk.
-    Instead, we return the direct stream URL for client-side download.
-    """
+    """Get direct download URL for a video."""
     try:
         from pytubefix import YouTube
-        from utils.validators import is_valid_youtube_url
-    except ImportError:
-        return jsonify({'error': 'Server configuration error'}), 500
+    except ImportError as e:
+        return jsonify({'error': f'Import error: {str(e)}'}), 500
 
     data = request.get_json()
+    if not data:
+        return jsonify({'error': 'No JSON data provided'}), 400
+    
     url = data.get('url', '').strip()
     quality = data.get('quality')
     audio_only = data.get('audioOnly', False)
@@ -130,10 +152,8 @@ def get_download_url():
         yt = YouTube(url)
         
         if audio_only:
-            # Get best audio stream
             stream = yt.streams.filter(only_audio=True).order_by("abr").desc().first()
         else:
-            # Get video stream
             if quality:
                 stream = yt.streams.filter(
                     adaptive=True, file_extension="mp4", only_video=True, resolution=quality
@@ -151,9 +171,8 @@ def get_download_url():
             'success': True,
             'downloadUrl': stream.url,
             'title': yt.title,
-            'quality': stream.resolution if hasattr(stream, 'resolution') else stream.abr,
-            'filesize': stream.filesize,
-            'message': 'Click to download. Note: Audio and video are separate on serverless.'
+            'quality': getattr(stream, 'resolution', None) or getattr(stream, 'abr', 'Unknown'),
+            'message': 'Note: On web, video and audio are separate streams.'
         })
         
     except Exception as e:
@@ -162,33 +181,26 @@ def get_download_url():
 
 @app.route('/api/formats', methods=['GET'])
 def get_formats():
-    """Get available video and audio formats."""
+    """Get available formats."""
     return jsonify({
-        'videoQualities': VIDEO_QUALITIES,
-        'audioQualities': AUDIO_QUALITIES
-    })
-
-
-@app.route('/api/progress/<download_id>', methods=['GET'])
-def get_progress(download_id):
-    """
-    Progress tracking is not available on serverless.
-    """
-    return jsonify({
-        'id': download_id,
-        'status': 'not_available',
-        'message': 'Progress tracking not available on serverless deployment'
+        'videoQualities': ["2160p", "1440p", "1080p", "720p", "480p", "360p"],
+        'audioQualities': ["320kbps", "192kbps", "128kbps"]
     })
 
 
 @app.route('/api/downloads', methods=['GET'])
 def get_all_downloads():
-    """
-    Download list is not available on serverless.
-    """
+    """Download list not available on serverless."""
+    return jsonify({'downloads': []})
+
+
+@app.route('/api/progress/<download_id>', methods=['GET'])
+def get_progress(download_id):
+    """Progress not available on serverless."""
     return jsonify({
-        'downloads': [],
-        'message': 'Download queue not available on serverless deployment'
+        'id': download_id,
+        'status': 'not_available',
+        'message': 'Progress tracking not available on serverless'
     })
 
 
@@ -201,14 +213,8 @@ def not_found(e):
 
 @app.errorhandler(500)
 def server_error(e):
-    return jsonify({'error': 'Internal server error'}), 500
+    return jsonify({'error': 'Internal server error', 'details': str(e)}), 500
 
 
-# Vercel handler
-def handler(environ, start_response):
-    return app(environ, start_response)
-
-
-# For local development
-if __name__ == '__main__':
-    app.run(host='127.0.0.1', port=3000, debug=True)
+# Vercel expects 'app' to be the WSGI application
+# No need for a separate handler function

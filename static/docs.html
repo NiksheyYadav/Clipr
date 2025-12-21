@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clipr - Documentation</title>
+    <meta name="description"
+        content="Learn how to use Clipr - download videos, use CLI commands, and install the package.">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@600;700;800&family=Fira+Code:wght@400;500&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/styles.css">
+    <link rel="stylesheet" href="/static/css/docs.css">
+</head>
+
+<body>
+    <div class="bg-gradient"></div>
+    <div class="bg-grid"></div>
+
+    <div class="app-container docs-container">
+        <!-- Header -->
+        <header class="header">
+            <a href="/" class="logo">
+                <div class="logo-icon">
+                    <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <linearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" style="stop-color:#ff3366" />
+                                <stop offset="100%" style="stop-color:#ff6b3d" />
+                            </linearGradient>
+                        </defs>
+                        <circle cx="16" cy="16" r="14" stroke="url(#logoGrad)" stroke-width="2.5" fill="none" />
+                        <path d="M13 11L22 16L13 21V11Z" fill="url(#logoGrad)" />
+                    </svg>
+                </div>
+                <span class="logo-text">Clipr</span>
+            </a>
+            <nav class="nav-links">
+                <a href="/" class="nav-link">Home</a>
+                <a href="/docs.html" class="nav-link active">Docs</a>
+                <a href="https://github.com/NiksheyYadav/Clipr" class="nav-link" target="_blank">GitHub</a>
+            </nav>
+        </header>
+
+        <!-- Docs Content -->
+        <main class="docs-content">
+            <h1 class="docs-title">Documentation</h1>
+
+            <!-- Quick Start -->
+            <section class="docs-section">
+                <h2 class="section-heading">
+                    <span class="heading-icon">🚀</span>
+                    Quick Start
+                </h2>
+                <p>Get started with Clipr in seconds:</p>
+                <div class="code-block">
+                    <div class="code-header">
+                        <span>Terminal</span>
+                        <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                    </div>
+                    <pre><code># Install Clipr
+pip install clipr-yt
+
+# Download a video
+clipr https://youtube.com/watch?v=VIDEO_ID
+
+# Start web interface
+clipr --server</code></pre>
+                </div>
+            </section>
+
+            <!-- Web Interface -->
+            <section class="docs-section">
+                <h2 class="section-heading">
+                    <span class="heading-icon">🌐</span>
+                    Web Interface
+                </h2>
+                <p>The easiest way to use Clipr:</p>
+                <ol class="docs-list">
+                    <li>Paste any YouTube URL in the input box</li>
+                    <li>Click <strong>Fetch</strong> to load video info</li>
+                    <li>Select quality and format (Video/Audio)</li>
+                    <li>Click <strong>Download Now</strong></li>
+                </ol>
+                <div class="info-box">
+                    <strong>💡 Tip:</strong> Clipr auto-pastes YouTube URLs from your clipboard!
+                </div>
+            </section>
+
+            <!-- CLI Commands -->
+            <section class="docs-section">
+                <h2 class="section-heading">
+                    <span class="heading-icon">💻</span>
+                    CLI Commands
+                </h2>
+
+                <h3 class="subsection-heading">Basic Usage</h3>
+                <div class="code-block">
+                    <pre><code># Download at best quality
+clipr https://youtube.com/watch?v=VIDEO_ID
+
+# Specify quality
+clipr https://youtube.com/watch?v=VIDEO_ID -q 1080p
+
+# Download audio only (MP3)
+clipr https://youtube.com/watch?v=VIDEO_ID -a
+
+# Set output folder
+clipr https://youtube.com/watch?v=VIDEO_ID -o ~/Downloads</code></pre>
+                </div>
+
+                <h3 class="subsection-heading">Playlist Downloads</h3>
+                <div class="code-block">
+                    <pre><code># Download entire playlist
+clipr https://youtube.com/playlist?list=PLAYLIST_ID
+
+# Playlist with specific quality
+clipr https://youtube.com/playlist?list=PLAYLIST_ID -q 720p</code></pre>
+                </div>
+
+                <h3 class="subsection-heading">Web Server</h3>
+                <div class="code-block">
+                    <pre><code># Start on default port (3000)
+clipr --server
+
+# Custom port
+clipr --server --port 8080
+
+# With debug mode
+clipr --server --debug</code></pre>
+                </div>
+
+                <h3 class="subsection-heading">All Options</h3>
+                <table class="options-table">
+                    <thead>
+                        <tr>
+                            <th>Option</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><code>-q, --quality</code></td>
+                            <td>Video quality (2160p, 1080p, 720p, etc.)</td>
+                        </tr>
+                        <tr>
+                            <td><code>-a, --audio-only</code></td>
+                            <td>Download audio only as MP3</td>
+                        </tr>
+                        <tr>
+                            <td><code>-o, --output</code></td>
+                            <td>Output directory</td>
+                        </tr>
+                        <tr>
+                            <td><code>-p, --playlist</code></td>
+                            <td>Force playlist mode</td>
+                        </tr>
+                        <tr>
+                            <td><code>--server</code></td>
+                            <td>Start web interface</td>
+                        </tr>
+                        <tr>
+                            <td><code>--port</code></td>
+                            <td>Server port (default: 3000)</td>
+                        </tr>
+                        <tr>
+                            <td><code>--help</code></td>
+                            <td>Show help message</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <!-- Installation -->
+            <section class="docs-section">
+                <h2 class="section-heading">
+                    <span class="heading-icon">📦</span>
+                    Installation
+                </h2>
+
+                <h3 class="subsection-heading">Via pip (Recommended)</h3>
+                <div class="code-block">
+                    <pre><code>pip install clipr-yt</code></pre>
+                </div>
+
+                <h3 class="subsection-heading">From Source</h3>
+                <div class="code-block">
+                    <pre><code># Clone the repository
+git clone https://github.com/NiksheyYadav/Clipr.git
+cd Clipr
+
+# Install dependencies
+pip install -r requirements.txt
+
+# Run directly
+python cli.py --help</code></pre>
+                </div>
+
+                <h3 class="subsection-heading">Requirements</h3>
+                <ul class="docs-list">
+                    <li><strong>Python 3.8+</strong></li>
+                    <li><strong>FFmpeg</strong> - Required for merging video + audio</li>
+                </ul>
+
+                <div class="code-block">
+                    <div class="code-header"><span>Install FFmpeg</span></div>
+                    <pre><code># Windows
+winget install FFmpeg
+
+# macOS
+brew install ffmpeg
+
+# Linux
+sudo apt install ffmpeg</code></pre>
+                </div>
+            </section>
+
+            <!-- API Reference -->
+            <section class="docs-section">
+                <h2 class="section-heading">
+                    <span class="heading-icon">🔌</span>
+                    API Reference
+                </h2>
+                <p>REST API endpoints:</p>
+                <table class="options-table">
+                    <thead>
+                        <tr>
+                            <th>Endpoint</th>
+                            <th>Method</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><code>/api/info</code></td>
+                            <td>POST</td>
+                            <td>Get video metadata</td>
+                        </tr>
+                        <tr>
+                            <td><code>/api/download</code></td>
+                            <td>POST</td>
+                            <td>Start download / get URL</td>
+                        </tr>
+                        <tr>
+                            <td><code>/api/progress/:id</code></td>
+                            <td>GET</td>
+                            <td>Get download progress</td>
+                        </tr>
+                        <tr>
+                            <td><code>/api/downloads</code></td>
+                            <td>GET</td>
+                            <td>List active downloads</td>
+                        </tr>
+                        <tr>
+                            <td><code>/api/formats</code></td>
+                            <td>GET</td>
+                            <td>Available formats</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <!-- Troubleshooting -->
+            <section class="docs-section">
+                <h2 class="section-heading">
+                    <span class="heading-icon">🔧</span>
+                    Troubleshooting
+                </h2>
+
+                <div class="faq-item">
+                    <h4>FFmpeg not found</h4>
+                    <p>Make sure FFmpeg is installed and in your system PATH. Test with <code>ffmpeg -version</code></p>
+                </div>
+
+                <div class="faq-item">
+                    <h4>Port already in use</h4>
+                    <p>Change the port: <code>clipr --server --port 8080</code></p>
+                </div>
+
+                <div class="faq-item">
+                    <h4>Video has no audio</h4>
+                    <p>High quality videos (4K, 1440p) require FFmpeg to merge separate audio/video streams.</p>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>Built with ❤️ by Clipr and Nikshey Yadav</p>
+        </footer>
+    </div>
+
+    <script>
+        function copyCode(btn) {
+            const code = btn.parentElement.nextElementSibling.textContent;
+            navigator.clipboard.writeText(code);
+            btn.textContent = 'Copied!';
+            setTimeout(() => btn.textContent = 'Copy', 2000);
+        }
+    </script>
+</body>
+
+</html>
