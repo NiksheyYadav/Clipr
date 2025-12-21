@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clipr - Grab Any Video Instantly</title>
+    <meta name="description"
+        content="Download YouTube videos in 4K, extract audio, and grab playlists with Clipr - the modern video downloader.">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@600;700;800&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+
+<body>
+    <!-- Animated Background -->
+    <div class="bg-gradient"></div>
+    <div class="bg-grid"></div>
+
+    <div class="app-container">
+        <!-- Header -->
+        <header class="header">
+            <div class="logo">
+                <div class="logo-icon">
+                    <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <linearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" style="stop-color:#ff3366" />
+                                <stop offset="100%" style="stop-color:#ff6b3d" />
+                            </linearGradient>
+                        </defs>
+                        <circle cx="16" cy="16" r="14" stroke="url(#logoGrad)" stroke-width="2.5" fill="none" />
+                        <path d="M13 11L22 16L13 21V11Z" fill="url(#logoGrad)" />
+                    </svg>
+                </div>
+                <span class="logo-text">Clipr</span>
+            </div>
+            <div class="header-actions">
+                <button class="btn-ghost" id="openFolderBtn">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+                    </svg>
+                    <span>Downloads</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Hero Section -->
+        <section class="hero">
+            <div class="hero-badge">
+                <span class="badge-dot"></span>
+                <span>4K • MP3 • Playlists</span>
+            </div>
+            <h1 class="hero-title">
+                Grab any video.<br />
+                <span class="gradient-text">Instantly.</span>
+            </h1>
+            <p class="hero-subtitle">
+                Download YouTube videos in stunning quality. No limits, no ads.
+            </p>
+        </section>
+
+        <!-- URL Input Section -->
+        <section class="input-section">
+            <div class="input-wrapper">
+                <div class="input-container">
+                    <div class="input-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                        </svg>
+                    </div>
+                    <input type="text" id="urlInput" class="url-input" placeholder="Paste YouTube URL here..."
+                        autocomplete="off" spellcheck="false">
+                    <button class="btn btn-primary" id="fetchBtn">
+                        <span class="btn-content">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="11" cy="11" r="8" />
+                                <path d="M21 21l-4.35-4.35" />
+                            </svg>
+                            <span class="btn-text">Fetch</span>
+                        </span>
+                        <span class="btn-loader"></span>
+                    </button>
+                </div>
+                <div class="input-glow"></div>
+            </div>
+            <p class="input-hint">
+                <svg viewBox="0 0 16 16" fill="currentColor">
+                    <path
+                        d="M8 1.5a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM0 8a8 8 0 1116 0A8 8 0 010 8zm6.5-2.5A.5.5 0 017 5h2a.5.5 0 01.5.5v5a.5.5 0 01-1 0V6H7a.5.5 0 01-.5-.5z" />
+                </svg>
+                Supports videos, shorts, and playlists
+            </p>
+        </section>
+
+        <!-- Video Preview Section -->
+        <section class="preview-section hidden" id="previewSection">
+            <div class="preview-card">
+                <div class="video-thumbnail-wrapper">
+                    <div class="video-thumbnail">
+                        <img id="videoThumbnail" src="" alt="Video thumbnail">
+                        <div class="thumbnail-overlay">
+                            <span class="video-duration" id="videoDuration">0:00</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="video-details">
+                    <h2 class="video-title" id="videoTitle">Video Title</h2>
+                    <div class="video-meta">
+                        <span class="video-author" id="videoAuthor">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                                <circle cx="12" cy="7" r="4" />
+                            </svg>
+                            Channel Name
+                        </span>
+                        <span class="video-views" id="videoViews">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                                <circle cx="12" cy="12" r="3" />
+                            </svg>
+                            0 views
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Download Options -->
+                <div class="download-options">
+                    <div class="option-row">
+                        <div class="option-group">
+                            <label class="option-label">Quality</label>
+                            <div class="select-wrapper">
+                                <select id="qualitySelect" class="select-input">
+                                    <option value="">Best Available</option>
+                                </select>
+                                <svg class="select-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2">
+                                    <polyline points="6,9 12,15 18,9" />
+                                </svg>
+                            </div>
+                        </div>
+
+                        <div class="option-group">
+                            <label class="option-label">Format</label>
+                            <div class="format-toggle">
+                                <button class="format-btn active" data-format="video" id="formatVideo">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <rect x="2" y="2" width="20" height="20" rx="2" />
+                                        <polygon points="10,8 16,12 10,16" />
+                                    </svg>
+                                    Video
+                                </button>
+                                <button class="format-btn" data-format="audio" id="formatAudio">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M9 18V5l12-2v13" />
+                                        <circle cx="6" cy="18" r="3" />
+                                        <circle cx="18" cy="16" r="3" />
+                                    </svg>
+                                    Audio
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <button class="btn btn-download" id="downloadBtn">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="7,10 12,15 17,10" />
+                        <line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
+                    <span>Download Now</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Active Downloads -->
+        <section class="downloads-section" id="downloadsSection">
+            <div class="section-header">
+                <h3 class="section-title">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="22,12 18,12 15,21 9,3 6,12 2,12" />
+                    </svg>
+                    Active Downloads
+                </h3>
+            </div>
+            <div class="downloads-list" id="downloadsList">
+                <div class="empty-state">
+                    <div class="empty-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                            <polyline points="7,10 12,15 17,10" />
+                            <line x1="12" y1="15" x2="12" y2="3" />
+                        </svg>
+                    </div>
+                    <p>No active downloads</p>
+                    <span>Paste a URL above to get started</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>Built with ❤️ by Clipr • <a href="#">Privacy</a> • <a href="#">Terms</a></p>
+        </footer>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+
+</html>
