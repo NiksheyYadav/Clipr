@@ -222,6 +222,10 @@ def server_error(e):
 # ============== Main Entry ==============
 
 if __name__ == '__main__':
+    # Railway sets PORT env variable
+    port = int(os.environ.get('PORT', PORT))
+    host = os.environ.get('HOST', '0.0.0.0')  # Bind to 0.0.0.0 for containers
+    
     print(f"""
 ╔═══════════════════════════════════════════════════╗
 ║                                                   ║
@@ -234,8 +238,8 @@ if __name__ == '__main__':
 ║                                                   ║
 ║          Grab any video. Instantly.               ║
 ╠═══════════════════════════════════════════════════╣
-║  🌐 Server: http://{HOST}:{PORT}
+║  🌐 Server: http://{host}:{port}
 ║  📁 Downloads: {DOWNLOAD_DIR[:30]}...
 ╚═══════════════════════════════════════════════════╝
     """)
-    app.run(host=HOST, port=PORT, debug=DEBUG)
+    app.run(host=host, port=port, debug=False)
