@@ -139,7 +139,7 @@ async function startDownload() {
         elements.downloadBtn.disabled = true;
         elements.downloadBtn.innerHTML = `
             <span class="btn-loader" style="position: relative; opacity: 1;"></span>
-            <span>Starting...</span>
+            <span>Getting link...</span>
         `;
 
         const response = await fetch(`${API_BASE}/api/download`, {
@@ -155,29 +155,52 @@ async function startDownload() {
         const data = await response.json();
 
         if (!response.ok) {
-            throw new Error(data.error || 'Failed to start download');
+            throw new Error(data.error || 'Failed to get download link');
         }
 
-        showToast('Download started!', 'success');
+        // Check if we got a direct download URL (Vercel serverless mode)
+        if (data.downloadUrl) {
+            showToast('Opening download...', 'success');
+
+            // Create a temporary link and click it to download
+            const link = document.createElement('a');
+            link.href = data.downloadUrl;
+            link.download = `${data.title || 'video'}.${audioOnly ? 'mp3' : 'mp4'}`;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            if (data.message) {
+                showToast(data.message, 'success');
+            }
+        } else if (data.downloadId) {
+            // Traditional server mode with progress tracking
+            showToast('Download started!', 'success');
+            startProgressPolling();
+        }
 
         // Reset button
-        elements.downloadBtn.innerHTML = `
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                <polyline points="7,10 12,15 17,10"/>
-                <line x1="12" y1="15" x2="12" y2="3"/>
-            </svg>
-            <span>Download Now</span>
-        `;
-
-        // Start polling for progress
-        startProgressPolling();
+        resetDownloadButton();
 
     } catch (error) {
         showToast(error.message, 'error');
+        resetDownloadButton();
     } finally {
         elements.downloadBtn.disabled = false;
     }
+}
+
+function resetDownloadButton() {
+    elements.downloadBtn.innerHTML = `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7,10 12,15 17,10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        <span>Download Now</span>
+    `;
 }
 
 async function fetchDownloads() {
