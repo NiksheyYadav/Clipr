@@ -26,9 +26,10 @@ except ImportError:
 
 
 def create_youtube(url: str) -> YouTube:
-    """Create YouTube object with optional PO token."""
-    if USE_PO_TOKEN and VISITOR_DATA and PO_TOKEN:
-        return YouTube(url, use_po_token=True, po_token_verifier=(VISITOR_DATA, PO_TOKEN))
+    """Create YouTube object with PO token support."""
+    if USE_PO_TOKEN:
+        # Use WEB client for automatic PO token with nodejs
+        return YouTube(url, 'WEB')
     return YouTube(url)
 
 
