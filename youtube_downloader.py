@@ -16,6 +16,21 @@ from pytubefix.cli import on_progress
 from config import DOWNLOAD_DIR, TEMP_DIR, FFMPEG_PATH
 from utils.validators import sanitize_filename, format_duration, format_file_size
 
+# Import PO Token config
+try:
+    from po_token import VISITOR_DATA, PO_TOKEN, USE_PO_TOKEN
+except ImportError:
+    USE_PO_TOKEN = False
+    VISITOR_DATA = None
+    PO_TOKEN = None
+
+
+def create_youtube(url: str) -> YouTube:
+    """Create YouTube object with optional PO token."""
+    if USE_PO_TOKEN and VISITOR_DATA and PO_TOKEN:
+        return YouTube(url, use_po_token=True, po_token_verifier=(VISITOR_DATA, PO_TOKEN))
+    return YouTube(url)
+
 
 @dataclass
 class VideoInfo:
@@ -74,7 +89,7 @@ class YouTubeDownloader:
         Returns:
             VideoInfo object with video metadata
         """
-        yt = YouTube(url)
+        yt = create_youtube(url)
         
         # Get available qualities
         streams = yt.streams.filter(adaptive=True, file_extension="mp4", only_video=True)
@@ -134,7 +149,8 @@ class YouTubeDownloader:
                         message=f"Downloading: {progress:.1f}%"
                     ))
 
-            yt = YouTube(url, on_progress_callback=pytube_progress)
+            yt = create_youtube(url)
+            yt.register_on_progress_callback(pytube_progress)
             
             self._update_progress(download_id, 'pending', 0, f"Fetching: {yt.title}")
 

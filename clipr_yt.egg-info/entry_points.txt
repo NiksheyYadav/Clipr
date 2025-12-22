@@ -1,2 +1,2 @@
 [console_scripts]
-clipr = cli:main
+clipr = clipr.cli:main

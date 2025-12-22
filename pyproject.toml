@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "clipr-yt"
-version = "2.0.0"
+version = "2.0.1"
 description = "Grab any video. Instantly. - YouTube video downloader with CLI and web interface"
 readme = "README.md"
 license = "MIT"
@@ -30,12 +30,14 @@ classifiers = [
 requires-python = ">=3.8"
 dependencies = [
     "pytubefix>=6.9.0",
-    "flask>=3.0.0",
-    "flask-cors>=4.0.0",
     "tqdm>=4.66.0",
 ]
 
 [project.optional-dependencies]
+web = [
+    "flask>=3.0.0",
+    "flask-cors>=4.0.0",
+]
 dev = [
     "pytest>=8.0.0",
 ]
@@ -47,11 +49,12 @@ Repository = "https://github.com/NiksheyYadav/Clipr"
 Issues = "https://github.com/NiksheyYadav/Clipr/issues"
 
 [project.scripts]
-clipr = "cli:main"
+clipr = "clipr.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["*"]
+include = ["clipr", "clipr.*"]
 
 [tool.setuptools.package-data]
-"*" = ["static/**/*"]
+clipr = ["static/**/*"]
+

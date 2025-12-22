@@ -1,9 +1,9 @@
 Metadata-Version: 2.4
 Name: clipr-yt
-Version: 2.0.0
+Version: 2.0.1
 Summary: Grab any video. Instantly. - YouTube video downloader with CLI and web interface
 Author-email: Nikshey Yadav <niksheyyadav@gmail.com>
-License: MIT
+License-Expression: MIT
 Project-URL: Homepage, https://github.com/NiksheyYadav/Clipr
 Project-URL: Documentation, https://github.com/NiksheyYadav/Clipr#readme
 Project-URL: Repository, https://github.com/NiksheyYadav/Clipr
@@ -13,7 +13,6 @@ Classifier: Development Status :: 4 - Beta
 Classifier: Environment :: Console
 Classifier: Environment :: Web Environment
 Classifier: Intended Audience :: End Users/Desktop
-Classifier: License :: OSI Approved :: MIT License
 Classifier: Operating System :: OS Independent
 Classifier: Programming Language :: Python :: 3
 Classifier: Programming Language :: Python :: 3.8
@@ -26,9 +25,10 @@ Classifier: Topic :: Internet :: WWW/HTTP :: Indexing/Search
 Requires-Python: >=3.8
 Description-Content-Type: text/markdown
 Requires-Dist: pytubefix>=6.9.0
-Requires-Dist: flask>=3.0.0
-Requires-Dist: flask-cors>=4.0.0
 Requires-Dist: tqdm>=4.66.0
+Provides-Extra: web
+Requires-Dist: flask>=3.0.0; extra == "web"
+Requires-Dist: flask-cors>=4.0.0; extra == "web"
 Provides-Extra: dev
 Requires-Dist: pytest>=8.0.0; extra == "dev"
 
