@@ -149,9 +149,16 @@ python app.py
 ## 📸 Screenshots
 
 <div align="center">
-  <img src="docs/screenshot.png" alt="Clipr Web Interface" width="600">
-  <p><em>Beautiful dark-themed web interface with glassmorphism design</em></p>
+  <p><strong>🌙 Beautiful dark-themed web interface with glassmorphism design</strong></p>
+  <p><em>Run <code>clipr --server</code> and open http://localhost:3000 to see!</em></p>
 </div>
+
+### Features:
+- 🎨 Premium glassmorphism UI
+- 🌓 Dark theme
+- 📱 Fully responsive
+- ⚡ Real-time progress tracking
+- 🎬 Video preview with quality selection
 
 ---
 
