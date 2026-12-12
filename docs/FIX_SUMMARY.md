@@ -1,5 +1,9 @@
 # Clipr fix summary (2026-12-12)
 
+> **Update (later the same day):** 2.1.0 was published to PyPI. Then added v2.2.0 changes (not yet published):
+> page-scan fallback for sites yt-dlp has no extractor for, and the local web UI moved to yt-dlp (any site).
+> `api/index.py` (Vercel serverless) is still the old pytubefix/YouTube-only code.
+
 ## 1. Why "the command didn't work in the terminal"
 
 **Root cause (reproduced):** the **2.0.0** release on PyPI is broken. Its console script is

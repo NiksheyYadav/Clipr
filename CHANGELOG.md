@@ -2,6 +2,18 @@
 
 All notable changes to Clipr will be documented in this file.
 
+## [2.2.0] - 2026-12-12
+
+### Added
+- **Page fallback:** when yt-dlp has no extractor for a page, Clipr scans the page HTML for embedded video links
+  (`<video>`, `<source>`, `og:video`, `.mp4/.m3u8/.webm` URLs, including ones hidden in JSON) and downloads those.
+  It does not run JavaScript or bypass bot checks; button/captcha-gated pages get a clear message instead.
+- **Web UI is now all-site too:** `services/universal_downloader.py` (yt-dlp) replaces the pytubefix downloader;
+  any http(s) link is accepted; UI text no longer says "YouTube".
+
+### Changed
+- `requirements.txt` now installs `yt-dlp[default]` instead of pytubefix.
+
 ## [2.1.0] - 2026-12-12 - Any video, any site
 
 ### Changed

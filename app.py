@@ -1,7 +1,7 @@
 """
 YTSave Flask Web Server
 
-REST API for YouTube video downloads with real-time progress updates.
+REST API for video downloads (YouTube + 1000+ sites via yt-dlp) with real-time progress updates.
 """
 import os
 from flask import Flask, request, jsonify, send_from_directory
@@ -9,7 +9,7 @@ from flask_cors import CORS
 
 from config import HOST, PORT, DEBUG, DOWNLOAD_DIR, VIDEO_QUALITIES, AUDIO_QUALITIES
 from services.download_manager import get_download_manager, DownloadStatus
-from utils.validators import is_valid_youtube_url, is_playlist_url
+from utils.validators import is_valid_video_url
 
 # Initialize Flask app
 app = Flask(__name__, static_folder='static')
@@ -40,7 +40,7 @@ def get_video_info():
     """
     Get video metadata from URL.
     
-    Request body: {"url": "https://youtube.com/..."}
+    Request body: {"url": "https://any-video-site.com/..."}
     """
     data = request.get_json()
     url = data.get('url', '').strip()
@@ -48,8 +48,8 @@ def get_video_info():
     if not url:
         return jsonify({'error': 'URL is required'}), 400
     
-    if not is_valid_youtube_url(url):
-        return jsonify({'error': 'Invalid YouTube URL'}), 400
+    if not is_valid_video_url(url):
+        return jsonify({'error': 'Please enter a valid link (http/https)'}), 400
     
     try:
         info = manager.get_video_info(url)
@@ -77,7 +77,7 @@ def start_download():
     Start a new download.
     
     Request body: {
-        "url": "https://youtube.com/...",
+        "url": "https://any-video-site.com/...",
         "quality": "1080p" (optional),
         "audioOnly": false (optional)
     }
@@ -90,8 +90,8 @@ def start_download():
     if not url:
         return jsonify({'error': 'URL is required'}), 400
     
-    if not is_valid_youtube_url(url):
-        return jsonify({'error': 'Invalid YouTube URL'}), 400
+    if not is_valid_video_url(url):
+        return jsonify({'error': 'Please enter a valid link (http/https)'}), 400
     
     try:
         download_id = manager.add_download(

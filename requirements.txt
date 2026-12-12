@@ -1,10 +1,7 @@
-# YTSave - YouTube Downloader
-
-## Requirements
-pytubefix>=6.9.0
+# Clipr web app + CLI
+yt-dlp[default]
 flask>=3.0.0
 flask-cors>=4.0.0
-tqdm>=4.66.0
 
 ## Development (optional)
 pytest>=8.0.0

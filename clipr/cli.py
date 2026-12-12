@@ -180,6 +180,26 @@ def show_info(url, cookies_from_browser=None):
     print(f"{'─' * 50}")
 
 
+def _try_page_fallback(url, opts, yt_dlp):
+    """yt-dlp has no extractor for this page: look for embedded video links and try them."""
+    from clipr.fallback import candidate_urls
+    from yt_dlp.utils import DownloadError
+
+    candidates = candidate_urls(url)
+    if not candidates:
+        return None
+    print(f"ℹ️  No extractor for this site; found {len(candidates)} video link(s) in the page, trying them...")
+    for cand in candidates:
+        o = dict(opts)
+        o["http_headers"] = {"Referer": url}
+        try:
+            with yt_dlp.YoutubeDL(o) as ydl:
+                return ydl.download([cand])
+        except DownloadError:
+            continue
+    return None
+
+
 def download(url, output_dir, quality, audio_only, playlist, cookies_from_browser):
     """Download one URL. Returns a process exit code (0 = success)."""
     import yt_dlp
@@ -206,8 +226,16 @@ def download(url, output_dir, quality, audio_only, playlist, cookies_from_browse
         with yt_dlp.YoutubeDL(opts) as ydl:
             code = ydl.download([url])
     except DownloadError as exc:
-        print(f"\n❌ {str(exc).replace('ERROR: ', '', 1)}")
-        return 1
+        code = None
+        if "Unsupported URL" in str(exc):
+            code = _try_page_fallback(url, opts, yt_dlp)
+        if code is None:
+            print(f"\n❌ {str(exc).replace('ERROR: ', '', 1)}")
+            if "Unsupported URL" in str(exc):
+                print("   No downloadable video was found in that page's HTML. If the video only appears after\n"
+                      "   you click a button or pass a bot check, download it in your browser or paste the\n"
+                      "   direct video link (.mp4 / .m3u8).")
+            return 1
     print()
     for path in saved:
         print(f"✅ Saved: {path}")

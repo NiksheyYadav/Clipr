@@ -5,17 +5,18 @@ import re
 import os
 
 
-def is_valid_youtube_url(url: str) -> bool:
-    """
-    Validate if a URL is a valid YouTube video, shorts, or playlist URL.
-    """
-    patterns = [
-        r'^(https?://)?(www\.)?youtube\.com/watch\?v=[\w-]{11}',
-        r'^(https?://)?(www\.)?youtube\.com/shorts/[\w-]{11}',
-        r'^(https?://)?(www\.)?youtu\.be/[\w-]{11}',
-        r'^(https?://)?(www\.)?youtube\.com/playlist\?list=[\w-]+',
-    ]
-    return any(re.match(pattern, url) for pattern in patterns)
+def is_valid_video_url(url: str) -> bool:
+    """Accept any http(s) link (or a bare domain/path). yt-dlp decides if it is downloadable."""
+    url = (url or "").strip()
+    if not url or " " in url:
+        return False
+    if re.match(r'^[A-Za-z][A-Za-z0-9+.\-]*://', url):
+        return url.lower().startswith(("http://", "https://"))
+    return bool(re.match(r'^[\w-]+(\.[\w-]+)+(/|$|\?)', url))
+
+
+# Backwards-compatible name used by older code.
+is_valid_youtube_url = is_valid_video_url
 
 
 def is_playlist_url(url: str) -> bool:

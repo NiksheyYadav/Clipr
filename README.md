@@ -51,7 +51,11 @@ git clone https://github.com/NiksheyYadav/Clipr && cd Clipr
 pip install -e ".[dev]" && pytest
 ```
 
-The old Flask web UI lives in this repo too (see [docs/WEB_APP.md](docs/WEB_APP.md)); it is still
-YouTube-only and has not been moved to yt-dlp yet.
+The Flask web UI lives in this repo too (`pip install -r requirements.txt && python app.py`, see
+[docs/WEB_APP.md](docs/WEB_APP.md)). It now uses the same yt-dlp engine, so it accepts links from any site.
+The serverless copy in `api/index.py` (Vercel) is still the old YouTube-only version.
+
+**Pages with a "Download Now" button or a captcha/bot check** can't be fetched automatically. Download those in
+your browser, or paste the direct video link (`.mp4` / `.m3u8`) into Clipr.
 
 Only download content you have the right to download. MIT licensed.
