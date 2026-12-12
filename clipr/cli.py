@@ -283,7 +283,34 @@ def run_batch(args, output_dir):
     return 1 if failed else 0
 
 
-COMMANDS = ("update", "doctor", "open", "list", "version", "info", "audio", "playlist", "batch", "help")
+def run_paste(args, output_dir):
+    """clipr paste: download whatever link(s) are on the clipboard."""
+    text = commands.clipboard_text()
+    if text is None:
+        print("❌ No clipboard tool found (Linux: install xclip, xsel or wl-clipboard). "
+              "Use: clipr URL")
+        return 1
+    links = commands.find_urls(text)
+    if not links:
+        print("❌ No link found on the clipboard. Copy a video link first, then run: clipr paste")
+        return 1
+    print(f"📋 {len(links)} link(s) from clipboard:")
+    for link in links:
+        print(f"   {link}")
+    import tempfile
+    with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as fh:
+        fh.write("\n".join(links))
+    try:
+        args.url = fh.name
+        return run_batch(args, output_dir)
+    finally:
+        try:
+            os.remove(fh.name)
+        except OSError:
+            pass
+
+
+COMMANDS = ("update", "doctor", "open", "list", "version", "info", "audio", "playlist", "batch", "paste", "clean", "help")
 
 
 def main(argv=None):
@@ -313,6 +340,8 @@ Handy commands (no need to type python):
   clipr audio URL         audio only (MP3)                     (same as URL -a)
   clipr playlist URL      whole playlist                       (same as URL -p)
   clipr batch links.txt   download every link in a text file (one per line, # = comment)
+  clipr paste             download the link(s) you just copied (clipboard)
+  clipr clean             delete leftovers of interrupted downloads (.part files)
   clipr version           show versions
 
 Saves to ~/Downloads/Clipr unless you pass -o.
@@ -332,6 +361,7 @@ Saves to ~/Downloads/Clipr unless you pass -o.
     parser.add_argument("--cookies-from-browser", metavar="BROWSER", default=None,
                         help="use login cookies from a browser (chrome, firefox, edge, ...) "
                              "for sites that need sign-in or show a bot check")
+    parser.add_argument("-y", "--yes", action="store_true", help="don't ask for confirmation (used by: clipr clean)")
     parser.add_argument("-U", "--update", action="store_true", help="update Clipr (same as: clipr update)")
     parser.add_argument("--version", action="store_true", help="show versions and exit")
     args = parser.parse_args(argv)
@@ -348,6 +378,10 @@ Saves to ~/Downloads/Clipr unless you pass -o.
         return commands.open_folder(output_dir)
     if command == "list":
         return commands.list_downloads(output_dir)
+    if command == "clean":
+        return commands.clean_partials(output_dir, args.yes)
+    if command == "paste":
+        return run_paste(args, output_dir)
     if command == "help":
         parser.print_help()
         return 0

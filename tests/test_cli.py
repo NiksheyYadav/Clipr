@@ -148,3 +148,36 @@ def test_update_command_upgrades_the_engine_too(monkeypatch):
 def test_update_command_uses_pipx_when_installed_with_pipx(monkeypatch):
     monkeypatch.setattr(cli.commands.sys, "prefix", "/home/u/.local/pipx/venvs/clipr-yt")
     assert cli.commands.update_command()[:2] == ["pipx", "upgrade"]
+
+
+def test_find_urls_dedupes_and_strips_punctuation():
+    text = "watch https://a.com/v?id=1, and (https://b.com/x). again https://a.com/v?id=1"
+    assert cli.commands.find_urls(text) == ["https://a.com/v?id=1", "https://b.com/x"]
+    assert cli.commands.find_urls("nothing here") == []
+
+
+def test_paste_downloads_links_from_clipboard(monkeypatch, tmp_path):
+    seen = []
+    monkeypatch.setattr(cli.commands, "clipboard_text", lambda: "x https://a.com/1 y https://b.com/2")
+    monkeypatch.setattr(cli, "download", lambda url, *a, **k: seen.append(url) or 0)
+    assert cli.main(["paste", "-o", str(tmp_path)]) == 0
+    assert seen == ["https://a.com/1", "https://b.com/2"]
+
+
+def test_paste_without_link_or_clipboard(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(cli.commands, "clipboard_text", lambda: "just words")
+    assert cli.main(["paste", "-o", str(tmp_path)]) == 1
+    monkeypatch.setattr(cli.commands, "clipboard_text", lambda: None)
+    assert cli.main(["paste", "-o", str(tmp_path)]) == 1
+
+
+def test_clean_removes_only_partial_files(tmp_path, capsys):
+    (tmp_path / "done.mp4").write_bytes(b"ok")
+    (tmp_path / "a.mp4.part").write_bytes(b"x" * 5)
+    sub = tmp_path / "pl"; sub.mkdir()
+    (sub / "b.f137.mp4.part-Frag3").write_bytes(b"y")
+    (sub / "c.ytdl").write_bytes(b"z")
+    assert cli.main(["clean", "-o", str(tmp_path)]) == 1        # no tty, no -y -> refuses to delete
+    assert (tmp_path / "a.mp4.part").exists()
+    assert cli.main(["clean", "-y", "-o", str(tmp_path)]) == 0
+    assert [p.name for p in tmp_path.rglob("*") if p.is_file()] == ["done.mp4"]

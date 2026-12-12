@@ -197,3 +197,89 @@ def read_links(path):
     """Links from a text file: one per line, blank lines and #comments ignored."""
     with open(path, encoding="utf-8-sig") as fh:
         return [ln.strip() for ln in fh if ln.strip() and not ln.strip().startswith("#")]
+
+
+# ---------------------------------------------------------------- paste
+_URL_RE = None
+
+
+def find_urls(text):
+    """All http(s) links in a piece of text, in order, without duplicates."""
+    import re
+    global _URL_RE
+    if _URL_RE is None:
+        _URL_RE = re.compile(r"https?://[^\s<>\"']+", re.I)
+    seen = []
+    for m in _URL_RE.findall(text or ""):
+        m = m.rstrip(".,;)]}")
+        if m not in seen:
+            seen.append(m)
+    return seen
+
+
+def clipboard_text():
+    """Text from the system clipboard, or None if no clipboard tool is available."""
+    if os.name == "nt":
+        cmds = [["powershell", "-NoProfile", "-Command", "Get-Clipboard -Raw"]]
+    elif sys.platform == "darwin":
+        cmds = [["pbpaste"]]
+    else:
+        cmds = [["wl-paste", "--no-newline"], ["xclip", "-selection", "clipboard", "-o"],
+                ["xsel", "--clipboard", "--output"]]
+    for cmd in cmds:
+        if shutil.which(cmd[0]) is None:
+            continue
+        try:
+            out = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if out.returncode == 0:
+            return out.stdout
+    return None
+
+
+# ---------------------------------------------------------------- clean
+PARTIAL_SUFFIXES = (".part", ".ytdl", ".temp", ".tmp")
+
+
+def _is_partial(name):
+    low = name.lower()
+    return low.endswith(PARTIAL_SUFFIXES) or ".part-frag" in low
+
+
+def clean_partials(path, yes=False):
+    """Delete leftovers of interrupted downloads (*.part, *.ytdl, ...). Never touches finished files."""
+    if not os.path.isdir(path):
+        print(f"Nothing to clean. Folder: {path}")
+        return 0
+    found = []
+    for root, _dirs, names in os.walk(path):
+        for name in names:
+            if _is_partial(name):
+                full = os.path.join(root, name)
+                found.append((full, os.path.getsize(full)))
+    if not found:
+        print("✨ Nothing to clean: no unfinished downloads.")
+        return 0
+    total = sum(size for _p, size in found)
+    print(f"Found {len(found)} unfinished file(s), {total / 1048576:.1f} MB:")
+    for full, size in found[:20]:
+        print(f"  {size / 1048576:8.1f} MB  {os.path.relpath(full, path)}")
+    if len(found) > 20:
+        print(f"  ... and {len(found) - 20} more")
+    if not yes:
+        if not sys.stdin.isatty():
+            print("Run again with -y to delete them.")
+            return 1
+        if input("Delete them? [y/N] ").strip().lower() not in ("y", "yes"):
+            print("Kept.")
+            return 0
+    removed = 0
+    for full, _size in found:
+        try:
+            os.remove(full)
+            removed += 1
+        except OSError as exc:
+            print(f"  couldn't delete {full}: {exc}")
+    print(f"🧹 Deleted {removed} file(s), freed {total / 1048576:.1f} MB.")
+    return 0

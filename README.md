@@ -46,13 +46,15 @@ Files go to `~/Downloads/Clipr` by default. Run `clipr --help` for everything.
 | `clipr audio URL` | audio only (MP3) |
 | `clipr playlist URL` | whole playlist |
 | `clipr batch links.txt` | download every link in a text file (one per line, `#` for comments) |
+| `clipr paste` | download the link(s) you just copied (reads the clipboard) |
+| `clipr clean` | delete leftovers of interrupted downloads (`.part` files); asks first, `-y` skips the question |
 | `clipr version` | show versions |
 
 
 **`clipr` not found after install?** pip's scripts folder isn't on your PATH (common on Windows).
 Use `python -m clipr URL` instead, or run `python -m pip install --user pipx && pipx install clipr-yt`.
 
-**Update:** `clipr update`. If your `clipr version` is older than 2.2.1 it has no `update` yet; run
+**Update:** `clipr update`. If your `clipr version` is older than 2.3.0 it has no `update` yet; run
 `python -m pip install -U clipr-yt` once.
 
 ## Light on resources
