@@ -38,6 +38,21 @@ def explain_error(message, url=None):
     return clean
 
 
+def looks_like_link(text):
+    """A link has a dot, slash or colon (example.com, youtu.be/x, ytsearch:...). A bare word like
+    'updat' is almost certainly a mistyped command, not a website."""
+    return any(ch in text for ch in "./:")
+
+
+def unknown_command_message(word):
+    import difflib
+    close = difflib.get_close_matches(word.lower(), COMMANDS, n=1, cutoff=0.6)
+    hint = f" Did you mean: clipr {close[0]}" if close else ""
+    return (f"'{word}' is not a link and not a Clipr command.{hint}\n"
+            f"   Commands: {', '.join(c for c in COMMANDS if c != 'help')}\n"
+            "   Links look like https://site.com/video. See: clipr help")
+
+
 def normalize_url(url):
     """Add https:// to bare links such as 'youtu.be/abc'. Leave 'ytsearch:' etc. alone."""
     url = url.strip()
@@ -428,6 +443,10 @@ Saves to ~/Downloads/Clipr unless you pass -o.
     except ImportError:
         print("❌ yt-dlp is not installed. Run: pip install -U clipr-yt")
         return 1
+
+    if not looks_like_link(args.url):
+        print(f"❌ {unknown_command_message(args.url)}")
+        return 2
 
     url = normalize_url(args.url)
     try:

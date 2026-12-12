@@ -208,3 +208,12 @@ def test_explain_error_dns_11001():
     msg = cli.explain_error("ERROR: [Errno 11001] getaddrinfo failed", "https://no-such-host.example/v")
     assert "no-such-host.example" in msg and "8.8.8.8" in msg
     assert cli.explain_error("ERROR: Unsupported URL: x") == "Unsupported URL: x"
+
+
+def test_bare_word_is_not_treated_as_a_website(capsys):
+    # Old behaviour: 'updat' became https://updat and failed with DNS error 11001.
+    assert cli.main(["updat"]) == 2
+    out = capsys.readouterr().out
+    assert "not a link and not a Clipr command" in out and "Did you mean: clipr update" in out
+    assert cli.looks_like_link("youtu.be/abc") and cli.looks_like_link("ytsearch:lofi")
+    assert not cli.looks_like_link("update")
