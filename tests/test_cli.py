@@ -73,3 +73,11 @@ def test_detect_js_runtimes(monkeypatch):
     }
     monkeypatch.setattr(cli.shutil, "which", lambda name: None)
     assert cli.detect_js_runtimes() == {}
+
+
+def test_public_url_guard_blocks_private_targets():
+    from utils.validators import is_public_url
+    assert not is_public_url("http://127.0.0.1:8000/x")
+    assert not is_public_url("http://10.1.2.3/x")
+    assert not is_public_url("http://169.254.169.254/latest/meta-data/")
+    assert not is_public_url("http://localhost/x")

@@ -2,6 +2,13 @@
 
 All notable changes to Clipr will be documented in this file.
 
+## [Unreleased] - repo/web fixes (not part of the PyPI package)
+
+- `api/index.py` (Vercel) ported to yt-dlp: any site; returns a direct media link instead of downloading on the server.
+- SSRF guard for web servers: links to private/loopback/metadata addresses are refused (`CLIPR_ALLOW_PRIVATE=1` to allow on a private LAN).
+- Removed `po_token.py` (YouTube tokens that were committed), the dead pytubefix code (`cli.py`, `youtube_downloader.py`,
+  `services/playlist_downloader.py`), and tracked build junk (`dist/`, `egg-info`, `__pycache__`, a 24 MB mp4). Added `LICENSE` (MIT).
+
 ## [2.2.0] - 2026-12-12
 
 ### Added

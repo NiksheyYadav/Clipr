@@ -9,7 +9,7 @@ from flask_cors import CORS
 
 from config import HOST, PORT, DEBUG, DOWNLOAD_DIR, VIDEO_QUALITIES, AUDIO_QUALITIES
 from services.download_manager import get_download_manager, DownloadStatus
-from utils.validators import is_valid_video_url
+from utils.validators import is_valid_video_url, is_public_url
 
 # Initialize Flask app
 app = Flask(__name__, static_folder='static')
@@ -50,6 +50,9 @@ def get_video_info():
     
     if not is_valid_video_url(url):
         return jsonify({'error': 'Please enter a valid link (http/https)'}), 400
+
+    if not is_public_url(url):
+        return jsonify({'error': 'Links to private/local addresses are not allowed'}), 400
     
     try:
         info = manager.get_video_info(url)
@@ -92,6 +95,9 @@ def start_download():
     
     if not is_valid_video_url(url):
         return jsonify({'error': 'Please enter a valid link (http/https)'}), 400
+
+    if not is_public_url(url):
+        return jsonify({'error': 'Links to private/local addresses are not allowed'}), 400
     
     try:
         download_id = manager.add_download(

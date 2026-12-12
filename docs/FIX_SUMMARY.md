@@ -57,15 +57,18 @@ Other packaging problems found and fixed in `pyproject.toml`:
 | Vimeo | that specific video required login; not a Clipr issue |
 | MP3 conversion, playlists, Windows/macOS | not tested |
 
-## 4. Things for you to decide (I did not touch these)
+## 4. Follow-up fixes (done after the first summary)
 
-1. **Publishing:** nothing was published, no tag/release created. When ready:
-   `python -m build && twine check dist/* && twine upload dist/clipr_yt-2.1.0*`
-   (clear old files out of `dist/` first). Consider yanking 2.0.0 on PyPI since it's broken.
-2. **`po_token.py`** has a YouTube PO token + visitor data committed in a public repo. Unused by the new CLI;
-   suggest deleting it (they expire anyway).
-3. **Tracked junk:** `dist/`, `clipr_yt.egg-info/`, `__pycache__/` and a 24 MB `downloads/*.mp4` are committed.
-   `.gitignore` now stops new ones; run `git rm -r --cached` on them if you want them gone.
-4. **No `LICENSE` file** although pyproject/README say MIT.
-5. **Web UI (`app.py`, `youtube_downloader.py`, Vercel/Railway files) is still pytubefix / YouTube-only.**
-   Moving it to yt-dlp is the natural next step; I limited this change to the CLI package you install from PyPI.
+- 2.1.0 and 2.2.0 published to PyPI (at the owner's request); verified by installing from PyPI in a fresh venv.
+- Local web UI and Vercel API now use yt-dlp (any site). Vercel returns a direct media link; YouTube links are often
+  IP-bound, so for YouTube use the CLI or a self-hosted server (Railway/VPS) with Node/ffmpeg.
+- SSRF guard added to both web servers.
+- Removed `po_token.py`, dead pytubefix code, tracked build junk; added `LICENSE`. All recoverable from git history.
+  Note: the old YouTube PO token is still in git history; it expires on its own.
+
+## 5. Still for the owner
+
+1. Remove the PyPI API token that was pasted in chat (pypi.org -> Account settings -> API tokens -> Options -> Remove).
+2. Yank the broken 2.0.0 on PyPI.
+3. Test one YouTube link on a normal connection (could not be verified from the cloud sandbox).
+4. Merge PR #1, then redeploy Vercel/Railway.

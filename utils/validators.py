@@ -15,6 +15,32 @@ def is_valid_video_url(url: str) -> bool:
     return bool(re.match(r'^[\w-]+(\.[\w-]+)+(/|$|\?)', url))
 
 
+def is_public_url(url: str) -> bool:
+    """Reject links that point at this machine / private networks (SSRF guard for public deployments).
+
+    Set CLIPR_ALLOW_PRIVATE=1 to disable (e.g. downloading from a server on your own LAN).
+    Note: this checks the host you typed; a public site that redirects inward is not caught here.
+    """
+    import ipaddress
+    import socket
+    from urllib.parse import urlparse
+    if os.environ.get("CLIPR_ALLOW_PRIVATE") == "1":
+        return True
+    u = url if "://" in url else "https://" + url
+    host = urlparse(u).hostname
+    if not host:
+        return False
+    try:
+        addrs = {ai[4][0] for ai in socket.getaddrinfo(host, None)}
+    except socket.gaierror:
+        return True  # unresolvable: let the downloader report the real error
+    for a in addrs:
+        ip = ipaddress.ip_address(a.split("%")[0])
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified:
+            return False
+    return True
+
+
 # Backwards-compatible name used by older code.
 is_valid_youtube_url = is_valid_video_url
 
