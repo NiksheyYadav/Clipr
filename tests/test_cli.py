@@ -117,7 +117,7 @@ def test_list_shows_newest_first(tmp_path, capsys):
 
 def test_read_links_skips_blanks_and_comments(tmp_path):
     f = tmp_path / "links.txt"
-    f.write_text("\ufeff# my list\nhttps://a.com/1\n\n  https://b.com/2  \n")
+    f.write_text("\ufeff# my list\nhttps://a.com/1\n\n  https://b.com/2  \n", encoding="utf-8")
     assert cli.commands.read_links(str(f)) == ["https://a.com/1", "https://b.com/2"]
 
 
