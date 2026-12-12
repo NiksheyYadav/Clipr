@@ -5,7 +5,6 @@ REST API for video downloads (YouTube + 1000+ sites via yt-dlp) with real-time p
 """
 import os
 from flask import Flask, request, jsonify, send_from_directory
-from flask_cors import CORS
 
 from config import HOST, PORT, DEBUG, DOWNLOAD_DIR, VIDEO_QUALITIES, AUDIO_QUALITIES
 from services.download_manager import get_download_manager, DownloadStatus
@@ -14,7 +13,19 @@ from clipr import formats as clipr_formats
 
 # Initialize Flask app
 app = Flask(__name__, static_folder='static')
-CORS(app)
+# The UI is served by this same app, so CORS is not needed. Opt in explicitly for a separate front-end:
+#   CLIPR_CORS_ORIGINS="https://my-frontend.example"
+_cors = os.environ.get('CLIPR_CORS_ORIGINS')
+if _cors:
+    from flask_cors import CORS
+    CORS(app, origins=[o.strip() for o in _cors.split(',') if o.strip()])
+
+
+def resolve_host(env=None, default=HOST):
+    """Where to listen. Local runs stay on 127.0.0.1 (not reachable from your wifi);
+    containers (Railway sets PORT) or an explicit HOST bind to all interfaces."""
+    env = os.environ if env is None else env
+    return env.get('HOST') or ('0.0.0.0' if env.get('PORT') else default)
 
 # Get download manager
 manager = get_download_manager()
@@ -245,7 +256,7 @@ def server_error(e):
 if __name__ == '__main__':
     # Railway sets PORT env variable
     port = int(os.environ.get('PORT', PORT))
-    host = os.environ.get('HOST', '0.0.0.0')  # Bind to 0.0.0.0 for containers
+    host = resolve_host()
     
     print(f"""
 ╔═══════════════════════════════════════════════════╗

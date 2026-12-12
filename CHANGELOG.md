@@ -14,6 +14,15 @@ All notable changes to Clipr will be documented in this file.
 - Web API `/api/download` accepts optional `format` and `codec`.
 - Clear message (and cleanup of the half-written file) when a container can't hold the streams.
 
+### Security & reliability (from the pre-release review)
+- Web: listens on 127.0.0.1 unless `HOST`/`PORT` is set; no CORS unless `CLIPR_CORS_ORIGINS`; page-scan fallback can no longer be
+  pointed at internal addresses (links and redirects are checked).
+- `clipr clean` only removes `.part`/`.ytdl` leftovers and refuses to run in your home folder or a drive root.
+- Windows: `clipr update` launches pip without shell quoting; clipboard is read as UTF-8; shorter file-name templates
+  (260-character path limit); output no longer crashes on consoles that can't print emoji.
+- Python 3.9: fixed a `str | None` annotation that broke the web helpers.
+- CI: tests run on Linux and Windows with Python 3.9, 3.12, 3.13.
+
 ### Notes
 - ALAC is not offered: yt-dlp does not really produce it.
 - Bare-number bitrates are used internally because yt-dlp silently ignores values like "320K".

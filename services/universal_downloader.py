@@ -16,6 +16,7 @@ from clipr import cli as _cli
 from clipr import formats as _formats
 from clipr.fallback import candidate_urls
 from config import DOWNLOAD_DIR
+from utils.validators import is_public_url
 
 
 @dataclass
@@ -64,7 +65,7 @@ class UniversalDownloader:
         except DownloadError as exc:
             if "Unsupported URL" not in str(exc):
                 raise
-        for cand in candidate_urls(url):
+        for cand in candidate_urls(url, url_ok=is_public_url):
             try:
                 with yt_dlp.YoutubeDL({**opts, "http_headers": {"Referer": url}}) as ydl:
                     return ydl.extract_info(cand, download=False), cand
@@ -122,7 +123,7 @@ class UniversalDownloader:
         except DownloadError as exc:
             if "Unsupported URL" not in str(exc):
                 raise
-            for cand in candidate_urls(url):
+            for cand in candidate_urls(url, url_ok=is_public_url):
                 try:
                     with yt_dlp.YoutubeDL({**opts, "http_headers": {"Referer": url}}) as ydl:
                         ydl.download([cand])

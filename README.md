@@ -91,6 +91,8 @@ pip install -e ".[dev]" && pytest
 
 The Flask web UI lives in this repo too (`pip install -r requirements.txt && python app.py`, see
 [docs/WEB_APP.md](docs/WEB_APP.md)). It now uses the same yt-dlp engine, so it accepts links from any site.
+It listens on `127.0.0.1` only (set `HOST=0.0.0.0` to share it on your network, and only on a network you trust: it has no login),
+and refuses links to private/internal addresses (`CLIPR_ALLOW_PRIVATE=1` to allow). Set `CLIPR_CORS_ORIGINS` if a separate front-end needs API access.
 The serverless copy in `api/index.py` (Vercel) is still the old YouTube-only version.
 
 **Pages with a "Download Now" button or a captcha/bot check** can't be fetched automatically. Download those in

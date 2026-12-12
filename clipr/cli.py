@@ -125,8 +125,9 @@ def build_options(output_dir, quality=None, audio_only=False, playlist=False,
     audio_only = audio_only or kind == "audio"
     container = norm if kind == "video" and not audio_only else None
 
-    single = "%(title).150B [%(id)s].%(ext)s"
-    nested = "%(playlist_title).100B/%(playlist_index)03d - %(title).150B [%(id)s].%(ext)s"
+    # Kept short on purpose: Windows paths break at 260 characters (folder + playlist + title + id + ext).
+    single = "%(title).120B [%(id)s].%(ext)s"
+    nested = "%(playlist_title).60B/%(playlist_index)03d - %(title).100B [%(id)s].%(ext)s"
 
     opts = {
         "format": select or (formats.audio_selector(audio_format, have_ffmpeg) if audio_only
@@ -432,6 +433,12 @@ COMMANDS = ("update", "doctor", "open", "list", "version", "info", "audio", "pla
 
 
 def main(argv=None):
+    # A redirected/legacy console (cp1252) can't print emoji: replace instead of crashing.
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
     argv = list(sys.argv[1:] if argv is None else argv)
     command = None
     if argv and argv[0].lower() in COMMANDS:
