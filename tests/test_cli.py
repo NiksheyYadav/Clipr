@@ -81,3 +81,11 @@ def test_public_url_guard_blocks_private_targets():
     assert not is_public_url("http://10.1.2.3/x")
     assert not is_public_url("http://169.254.169.254/latest/meta-data/")
     assert not is_public_url("http://localhost/x")
+
+
+def test_update_subcommand_is_not_treated_as_a_url(monkeypatch, capsys):
+    calls = []
+    monkeypatch.setattr(cli, "self_update", lambda: calls.append("update") or 0)
+    assert cli.main(["update"]) == 0
+    assert cli.main(["-U"]) == 0
+    assert calls == ["update", "update"]

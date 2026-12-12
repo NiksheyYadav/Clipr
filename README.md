@@ -37,7 +37,8 @@ Files go to `~/Downloads/Clipr` by default. Run `clipr --help` for everything.
 **`clipr` not found after install?** pip's scripts folder isn't on your PATH (common on Windows).
 Use `python -m clipr URL` instead, or run `python -m pip install --user pipx && pipx install clipr-yt`.
 
-**Update the engine** when a site stops working: `pip install -U yt-dlp`.
+**Update** (also when a site stops working): `clipr update`, or `python -m pip install -U clipr-yt`.
+If your `clipr --version` is older than 2.2, old versions have no `update`; run the pip command above once.
 
 ## Light on resources
 

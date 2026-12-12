@@ -248,6 +248,26 @@ def download(url, output_dir, quality, audio_only, playlist, cookies_from_browse
     return 0
 
 
+def self_update():
+    """`clipr update`: upgrade Clipr and its yt-dlp engine with pip."""
+    import subprocess
+
+    cmd = [sys.executable, "-m", "pip", "install", "--upgrade", "clipr-yt"]
+    print(f"🔄 Updating: {' '.join(cmd)}")
+    if os.name == "nt":
+        # Windows can't replace clipr.exe while it is running, so let pip run in its own
+        # window after we exit.
+        subprocess.Popen(cmd + ["--no-cache-dir"], creationflags=subprocess.CREATE_NEW_CONSOLE)
+        print("   Update started in a new window. When it finishes, run: clipr --version")
+        return 0
+    code = subprocess.call(cmd)
+    if code == 0:
+        print("✅ Updated. Run: clipr --version")
+    else:
+        print("❌ Update failed. Try manually: python -m pip install -U clipr-yt")
+    return code
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="clipr",
@@ -261,6 +281,7 @@ Examples:
   clipr https://youtube.com/watch?v=xyz -a         Audio only (MP3)
   clipr https://youtube.com/playlist?list=xyz      Whole playlist
   clipr URL --info                                 Show details, don't download
+  clipr update                                     Update Clipr to the latest version
 
 Saves to ~/Downloads/Clipr unless you pass -o.
 """,
@@ -279,8 +300,12 @@ Saves to ~/Downloads/Clipr unless you pass -o.
     parser.add_argument("--cookies-from-browser", metavar="BROWSER", default=None,
                         help="use login cookies from a browser (chrome, firefox, edge, ...) "
                              "for sites that need sign-in or show a bot check")
+    parser.add_argument("-U", "--update", action="store_true", help="update Clipr (same as: clipr update)")
     parser.add_argument("--version", action="store_true", help="show versions and exit")
     args = parser.parse_args(argv)
+
+    if args.update or (args.url or "").lower() == "update":
+        return self_update()
 
     if args.version:
         try:

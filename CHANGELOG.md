@@ -2,6 +2,12 @@
 
 All notable changes to Clipr will be documented in this file.
 
+## [2.2.1] - 2026-12-12
+
+### Added
+- `clipr update` (also `clipr -U`): upgrades Clipr and yt-dlp via pip. On Windows it runs pip in a new window,
+  because clipr.exe can't be replaced while it is running.
+
 ## [Unreleased] - repo/web fixes (not part of the PyPI package)
 
 - `api/index.py` (Vercel) ported to yt-dlp: any site; returns a direct media link instead of downloading on the server.
