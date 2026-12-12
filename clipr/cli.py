@@ -18,6 +18,26 @@ _SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.\-]*:")
 _QUALITY_RE = re.compile(r"^(\d{3,4})p?$")
 
 
+_NET_MARKERS = ("11001", "getaddrinfo failed", "name or service not known", "temporary failure in name resolution",
+                "nodename nor servname", "no address associated", "failed to resolve", "name resolution")
+
+
+def explain_error(message, url=None):
+    """Turn raw yt-dlp/network errors into something a person can act on."""
+    clean = str(message).replace("ERROR: ", "", 1)
+    low = clean.lower()
+    if any(m in low for m in _NET_MARKERS):
+        from urllib.parse import urlparse
+        host = urlparse(url or "").hostname or "that website"
+        return (f"Can't find '{host}' on the internet (DNS error 11001 / getaddrinfo failed).\n"
+                "   Try, in order:\n"
+                "   1. Check the link for typos, and that it opens in your browser.\n"
+                "   2. Check your internet. Turn VPN / proxy / 'data saver' off, or try another network (mobile hotspot).\n"
+                "   3. Some networks or ISPs block sites: switch your DNS to 8.8.8.8 / 1.1.1.1.\n"
+                "   4. Run: clipr doctor")
+    return clean
+
+
 def normalize_url(url):
     """Add https:// to bare links such as 'youtu.be/abc'. Leave 'ytsearch:' etc. alone."""
     url = url.strip()
@@ -230,7 +250,7 @@ def download(url, output_dir, quality, audio_only, playlist, cookies_from_browse
         if "Unsupported URL" in str(exc):
             code = _try_page_fallback(url, opts, yt_dlp)
         if code is None:
-            print(f"\n❌ {str(exc).replace('ERROR: ', '', 1)}")
+            print(f"\n❌ {explain_error(exc, url)}")
             if "Unsupported URL" in str(exc):
                 print("   No downloadable video was found in that page's HTML. If the video only appears after\n"
                       "   you click a button or pass a bot check, download it in your browser or paste the\n"
@@ -420,7 +440,7 @@ Saves to ~/Downloads/Clipr unless you pass -o.
         print("\n⏹️  Cancelled.")
         return 130
     except Exception as exc:  # yt-dlp raises DownloadError/ExtractorError for bad links
-        print(f"\n❌ {str(exc).replace('ERROR: ', '', 1)}")
+        print(f"\n❌ {explain_error(exc, url)}")
         return 1
 
 

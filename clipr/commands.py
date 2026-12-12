@@ -123,6 +123,10 @@ def doctor(clipr_version, output_dir):
     else:
         warn("yt-dlp is not installed", "run: clipr update")
 
+    if latest is None:
+        warn("Can't reach pypi.org (DNS / internet problem?)",
+             "check internet, turn off VPN/proxy, or set DNS to 8.8.8.8 / 1.1.1.1")
+
     ffmpeg = shutil.which("ffmpeg")
     if ffmpeg:
         ok(f"ffmpeg: {ffmpeg}")

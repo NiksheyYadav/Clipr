@@ -8,6 +8,7 @@ All notable changes to Clipr will be documented in this file.
 - Built-in commands: `clipr update` (also `-U`; upgrades Clipr **and** yt-dlp, uses `pipx upgrade` if installed with pipx;
   on Windows runs in a new window because clipr.exe can't replace itself), `doctor`, `open`, `list`, `info`, `audio`,
   `playlist`, `batch FILE`, `check` (is an update available? installs nothing), `paste` (links from the clipboard), `clean` (remove unfinished `.part` files, asks first), `version`.
+- Friendly message for DNS errors (Windows 11001 / `getaddrinfo failed`) with fixes; `doctor` warns when pypi.org is unreachable.
 - `clipr version`/`--version` no longer import yt-dlp (0.23s -> 0.07s).
 
 ## [Unreleased] - repo/web fixes (not part of the PyPI package)

@@ -202,3 +202,9 @@ def test_check_up_to_date_and_offline(monkeypatch, capsys):
     assert cli.main(["check"]) == 0 and "up to date" in capsys.readouterr().out
     monkeypatch.setattr(cli.commands, "latest_version", lambda dist="clipr-yt", timeout=4: None)
     assert cli.main(["check"]) == 1
+
+
+def test_explain_error_dns_11001():
+    msg = cli.explain_error("ERROR: [Errno 11001] getaddrinfo failed", "https://no-such-host.example/v")
+    assert "no-such-host.example" in msg and "8.8.8.8" in msg
+    assert cli.explain_error("ERROR: Unsupported URL: x") == "Unsupported URL: x"
