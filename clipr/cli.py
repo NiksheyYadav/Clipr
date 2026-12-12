@@ -1,242 +1,467 @@
 """
-Clipr CLI - Command Line Interface
+Clipr CLI - download video or audio from (almost) any website.
 
-Self-contained CLI for pip installation.
+Powered by yt-dlp, which supports YouTube plus well over a thousand other
+sites (Instagram, X/Twitter, TikTok, Vimeo, Reddit, Facebook, Twitch, ...).
 """
 import argparse
-import sys
 import os
 import re
+import shutil
+import sys
+
+from clipr import __version__, commands
+
+DEFAULT_OUTPUT_DIR = os.path.join(os.path.expanduser("~"), "Downloads", "Clipr")
+
+_SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.\-]*:")
+_QUALITY_RE = re.compile(r"^(\d{3,4})p?$")
 
 
-def is_valid_youtube_url(url):
-    """Validate YouTube URL."""
-    patterns = [
-        r'^(https?://)?(www\.)?youtube\.com/watch\?v=[\w-]{11}',
-        r'^(https?://)?(www\.)?youtube\.com/shorts/[\w-]{11}',
-        r'^(https?://)?(www\.)?youtu\.be/[\w-]{11}',
-        r'^(https?://)?(www\.)?youtube\.com/playlist\?list=[\w-]+',
-    ]
-    return any(re.match(pattern, url) for pattern in patterns)
+_NET_MARKERS = ("11001", "getaddrinfo failed", "name or service not known", "temporary failure in name resolution",
+                "nodename nor servname", "no address associated", "failed to resolve", "name resolution")
 
 
-def is_playlist_url(url):
-    """Check if URL is a playlist."""
-    return 'playlist?list=' in url
+def explain_error(message, url=None):
+    """Turn raw yt-dlp/network errors into something a person can act on."""
+    clean = str(message).replace("ERROR: ", "", 1)
+    low = clean.lower()
+    if any(m in low for m in _NET_MARKERS):
+        from urllib.parse import urlparse
+        host = urlparse(url or "").hostname or "that website"
+        return (f"Can't find '{host}' on the internet (DNS error 11001 / getaddrinfo failed).\n"
+                "   Try, in order:\n"
+                "   1. Check the link for typos, and that it opens in your browser.\n"
+                "   2. Check your internet. Turn VPN / proxy / 'data saver' off, or try another network (mobile hotspot).\n"
+                "   3. Some networks or ISPs block sites: switch your DNS to 8.8.8.8 / 1.1.1.1.\n"
+                "   4. Run: clipr doctor")
+    return clean
+
+
+def looks_like_link(text):
+    """A link has a dot, slash or colon (example.com, youtu.be/x, ytsearch:...). A bare word like
+    'updat' is almost certainly a mistyped command, not a website."""
+    return any(ch in text for ch in "./:")
+
+
+def unknown_command_message(word):
+    import difflib
+    close = difflib.get_close_matches(word.lower(), COMMANDS, n=1, cutoff=0.6)
+    hint = f" Did you mean: clipr {close[0]}" if close else ""
+    return (f"'{word}' is not a link and not a Clipr command.{hint}\n"
+            f"   Commands: {', '.join(c for c in COMMANDS if c != 'help')}\n"
+            "   Links look like https://site.com/video. See: clipr help")
+
+
+def normalize_url(url):
+    """Add https:// to bare links such as 'youtu.be/abc'. Leave 'ytsearch:' etc. alone."""
+    url = url.strip()
+    if not _SCHEME_RE.match(url):
+        url = "https://" + url
+    return url
+
+
+def parse_quality(value):
+    """Turn '720p' / '720' into the integer 720. Raises argparse error on junk."""
+    match = _QUALITY_RE.match(value.strip().lower())
+    if not match:
+        raise argparse.ArgumentTypeError(
+            f"invalid quality '{value}' (use e.g. 1080p, 720p, 480p)"
+        )
+    return int(match.group(1))
 
 
 def format_duration(seconds):
-    """Format duration."""
     if not seconds:
-        return "0:00"
-    hours, remainder = divmod(int(seconds), 3600)
-    minutes, secs = divmod(remainder, 60)
-    if hours > 0:
-        return f"{hours}:{minutes:02d}:{secs:02d}"
-    return f"{minutes}:{secs:02d}"
+        return "unknown"
+    hours, rem = divmod(int(seconds), 3600)
+    minutes, secs = divmod(rem, 60)
+    return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
 
 
-def create_progress_bar():
-    """Create a tqdm progress bar wrapper."""
-    try:
-        from tqdm import tqdm
-    except ImportError:
-        # Fallback if tqdm not available
-        def update_progress(progress):
-            print(f"  {progress.get('message', 'Working...')}")
-        return update_progress
-    
-    pbar = None
-    
-    def update_progress(progress):
-        nonlocal pbar
-        
-        status = progress.get('status', '')
-        message = progress.get('message', '')
-        prog = progress.get('progress', 0)
-        
-        if status == 'pending':
-            print(f"\n🎬 {message}")
-        elif status == 'downloading':
-            if pbar is None:
-                pbar = tqdm(total=100, desc="Downloading", unit="%", 
-                           bar_format='{l_bar}{bar}| {n:.1f}/{total:.0f}%')
-            pbar.n = prog
-            pbar.refresh()
-        elif status == 'merging':
-            if pbar:
-                pbar.close()
-                pbar = None
-            print("\n🔧 Merging video and audio...")
-        elif status == 'completed':
-            if pbar:
-                pbar.close()
-            print(f"\n✅ {message}")
-        elif status == 'error':
-            if pbar:
-                pbar.close()
-            print(f"\n❌ {message}")
-    
-    return update_progress
+def select_format(quality, audio_only, have_ffmpeg):
+    """Pick a yt-dlp format string.
+
+    Without ffmpeg we can't merge separate video+audio streams, so we ask for a
+    single pre-muxed file instead (lower max quality on some sites, but it works).
+    """
+    if audio_only:
+        return "bestaudio/best"
+    cap = f"[height<={quality}]" if quality else ""
+    if have_ffmpeg:
+        return f"bv*{cap}+ba/b{cap}/b"
+    return f"b{cap}/b"
 
 
-def download_video(url, output_dir=None, quality=None, audio_only=False):
-    """Download a single video."""
-    try:
-        from pytubefix import YouTube
-    except ImportError:
-        print("❌ pytubefix not installed. Run: pip install pytubefix")
-        sys.exit(1)
-    
-    output_dir = output_dir or os.path.join(os.path.expanduser("~"), "Downloads", "Clipr")
-    os.makedirs(output_dir, exist_ok=True)
-    
-    progress_cb = create_progress_bar()
-    
-    try:
-        print("\n📡 Fetching video information...")
-        yt = YouTube(url)
-        
-        print(f"\n{'─' * 50}")
-        print(f"📺 Title:    {yt.title}")
-        print(f"👤 Author:   {yt.author}")
-        print(f"⏱️  Duration: {format_duration(yt.length)}")
-        print(f"{'─' * 50}")
-        
-        progress_cb({'status': 'pending', 'message': 'Starting download...'})
-        
-        if audio_only:
-            # Download audio only
-            stream = yt.streams.filter(only_audio=True).order_by('abr').desc().first()
-            if not stream:
-                print("❌ No audio stream found")
-                sys.exit(1)
-            
-            progress_cb({'status': 'downloading', 'progress': 50, 'message': 'Downloading audio...'})
-            output_path = stream.download(output_path=output_dir)
-            
-            # Convert to MP3 if ffmpeg available
-            try:
-                base = os.path.splitext(output_path)[0]
-                mp3_path = base + '.mp3'
-                os.system(f'ffmpeg -i "{output_path}" -q:a 0 "{mp3_path}" -y -loglevel quiet')
-                if os.path.exists(mp3_path):
-                    os.remove(output_path)
-                    output_path = mp3_path
-            except:
-                pass
-            
-            progress_cb({'status': 'completed', 'message': 'Audio download complete!'})
-            
+def detect_js_runtimes():
+    """Find JavaScript runtimes on PATH for yt-dlp (YouTube needs one).
+
+    yt-dlp only auto-enables Deno, so we opt in whichever of Deno/Node/Bun is installed.
+    """
+    found = {}
+    for name in ("deno", "node", "bun"):
+        path = shutil.which(name)
+        if path:
+            found[name] = {"path": path}
+    return found
+
+
+def build_options(output_dir, quality=None, audio_only=False, playlist=False,
+                  cookies_from_browser=None, have_ffmpeg=None,
+                  progress_hook=None, saved_files=None, js_runtimes=None):
+    """Build the yt-dlp options dict (pure function, no network)."""
+    if have_ffmpeg is None:
+        have_ffmpeg = shutil.which("ffmpeg") is not None
+
+    single = "%(title).150B [%(id)s].%(ext)s"
+    nested = "%(playlist_title).100B/%(playlist_index)03d - %(title).150B [%(id)s].%(ext)s"
+
+    opts = {
+        "format": select_format(quality, audio_only, have_ffmpeg),
+        "outtmpl": {
+            "default": os.path.join(output_dir, single),
+            "pl_video": os.path.join(output_dir, nested),
+        },
+        # A watch?v=..&list=.. link means "this video" unless -p is given.
+        "noplaylist": not playlist,
+        "quiet": True,
+        "no_warnings": True,
+        "noprogress": True,
+        "retries": 5,
+        "fragment_retries": 5,
+        "restrictfilenames": False,
+        "windowsfilenames": os.name == "nt",
+        # Stay light: one connection at a time, no extras written to disk.
+        "concurrent_fragment_downloads": 1,
+        "writethumbnail": False,
+        "writeinfojson": False,
+        "writesubtitles": False,
+    }
+    if js_runtimes:
+        opts["js_runtimes"] = js_runtimes
+    if have_ffmpeg and not audio_only:
+        opts["merge_output_format"] = "mp4"
+    if audio_only and have_ffmpeg:
+        opts["postprocessors"] = [{
+            "key": "FFmpegExtractAudio",
+            "preferredcodec": "mp3",
+            "preferredquality": "0",
+        }]
+    if cookies_from_browser:
+        opts["cookiesfrombrowser"] = (cookies_from_browser,)
+    if progress_hook:
+        opts["progress_hooks"] = [progress_hook]
+    if saved_files is not None:
+        opts["post_hooks"] = [saved_files.append]
+    return opts
+
+
+def make_progress_hook():
+    """A tiny dependency-free progress printer."""
+    state = {"last": -1, "title": None}
+    interactive = sys.stdout.isatty()
+
+    def hook(d):
+        if d.get("status") != "downloading":
+            return
+        info = d.get("info_dict") or {}
+        title = info.get("title")
+        if title and title != state["title"]:
+            state["title"] = title
+            state["last"] = -1
+            print(f"\n⬇️  {title}")
+        total = d.get("total_bytes") or d.get("total_bytes_estimate")
+        done = d.get("downloaded_bytes") or 0
+        if not total:
+            return
+        pct = done * 100 / total
+        step = int(pct) if interactive else int(pct // 10) * 10
+        if step == state["last"]:
+            return
+        state["last"] = step
+        speed = d.get("speed")
+        speed_s = f"{speed / 1048576:.1f} MiB/s" if speed else "-- MiB/s"
+        eta = d.get("eta")
+        eta_s = f"{int(eta) // 60:02d}:{int(eta) % 60:02d}" if eta is not None else "--:--"
+        line = f"   {pct:5.1f}%  {speed_s:>11}  ETA {eta_s}"
+        if interactive:
+            print("\r" + line, end="", flush=True)
         else:
-            # Download video
-            if quality:
-                stream = yt.streams.filter(
-                    adaptive=True, file_extension="mp4", only_video=True, resolution=quality
-                ).first()
-            else:
-                stream = yt.streams.filter(
-                    adaptive=True, file_extension="mp4", only_video=True
-                ).order_by('resolution').desc().first()
-            
-            if not stream:
-                # Fall back to progressive stream
-                stream = yt.streams.filter(progressive=True, file_extension="mp4"
-                ).order_by('resolution').desc().first()
-            
-            if not stream:
-                print("❌ No video stream found")
-                sys.exit(1)
-            
-            progress_cb({'status': 'downloading', 'progress': 30, 'message': 'Downloading video...'})
-            video_path = stream.download(output_path=output_dir, filename_prefix="video_")
-            
-            # For adaptive streams, also download audio
-            if stream.is_adaptive:
-                progress_cb({'status': 'downloading', 'progress': 60, 'message': 'Downloading audio...'})
-                audio_stream = yt.streams.filter(only_audio=True).order_by('abr').desc().first()
-                if audio_stream:
-                    audio_path = audio_stream.download(output_path=output_dir, filename_prefix="audio_")
-                    
-                    # Merge with ffmpeg
-                    progress_cb({'status': 'merging', 'progress': 90, 'message': 'Merging...'})
-                    safe_title = re.sub(r'[<>:"/\\|?*]', '_', yt.title)[:100]
-                    final_path = os.path.join(output_dir, f"{safe_title}.mp4")
-                    
-                    cmd = f'ffmpeg -i "{video_path}" -i "{audio_path}" -c:v copy -c:a aac "{final_path}" -y -loglevel quiet'
-                    result = os.system(cmd)
-                    
-                    if result == 0 and os.path.exists(final_path):
-                        os.remove(video_path)
-                        os.remove(audio_path)
-                        output_path = final_path
-                    else:
-                        output_path = video_path
-                else:
-                    output_path = video_path
-            else:
-                output_path = video_path
-            
-            progress_cb({'status': 'completed', 'message': 'Video download complete!'})
-        
-        print(f"\n📁 Saved to: {output_path}")
-        return output_path
-        
-    except Exception as e:
-        print(f"\n❌ Error: {e}")
-        sys.exit(1)
+            print(line, flush=True)
+
+    return hook
 
 
-def main():
-    """Main CLI entry point."""
+def show_info(url, cookies_from_browser=None):
+    """Print metadata without downloading."""
+    import yt_dlp
+
+    opts = {"quiet": True, "no_warnings": True, "noplaylist": True, "skip_download": True}
+    runtimes = detect_js_runtimes()
+    if runtimes:
+        opts["js_runtimes"] = runtimes
+    if cookies_from_browser:
+        opts["cookiesfrombrowser"] = (cookies_from_browser,)
+    with yt_dlp.YoutubeDL(opts) as ydl:
+        info = ydl.extract_info(url, download=False)
+    print(f"{'─' * 50}")
+    print(f"📺 Title:    {info.get('title')}")
+    print(f"👤 Uploader: {info.get('uploader') or info.get('channel') or 'unknown'}")
+    print(f"⏱️  Duration: {format_duration(info.get('duration'))}")
+    print(f"🌐 Site:     {info.get('extractor_key') or info.get('extractor')}")
+    heights = sorted({f['height'] for f in info.get('formats', []) if f.get('height')}, reverse=True)
+    if heights:
+        print(f"🎞️  Qualities: {', '.join(f'{h}p' for h in heights[:8])}")
+    print(f"{'─' * 50}")
+
+
+def _try_page_fallback(url, opts, yt_dlp):
+    """yt-dlp has no extractor for this page: look for embedded video links and try them."""
+    from clipr.fallback import candidate_urls
+    from yt_dlp.utils import DownloadError
+
+    candidates = candidate_urls(url)
+    if not candidates:
+        return None
+    print(f"ℹ️  No extractor for this site; found {len(candidates)} video link(s) in the page, trying them...")
+    for cand in candidates:
+        o = dict(opts)
+        o["http_headers"] = {"Referer": url}
+        try:
+            with yt_dlp.YoutubeDL(o) as ydl:
+                return ydl.download([cand])
+        except DownloadError:
+            continue
+    return None
+
+
+def download(url, output_dir, quality, audio_only, playlist, cookies_from_browser):
+    """Download one URL. Returns a process exit code (0 = success)."""
+    import yt_dlp
+    from yt_dlp.utils import DownloadError
+
+    have_ffmpeg = shutil.which("ffmpeg") is not None
+    if audio_only and not have_ffmpeg:
+        print("⚠️  ffmpeg not found: saving audio in its original format instead of MP3.\n"
+              "    Install ffmpeg to get real MP3 files.")
+    elif not have_ffmpeg:
+        print("⚠️  ffmpeg not found: downloading a single pre-merged file "
+              "(may be lower than the best quality). Install ffmpeg for best quality.")
+
+    runtimes = detect_js_runtimes()
+    if not runtimes and re.search(r"(youtube\.com|youtu\.be)", url):
+        print("⚠️  No JavaScript runtime found: YouTube downloads may fail (HTTP 403).\n"
+              "    Install Node.js (https://nodejs.org) or run: pip install -U \"clipr-yt[deno]\"")
+
+    os.makedirs(output_dir, exist_ok=True)
+    saved = []
+    opts = build_options(output_dir, quality, audio_only, playlist, cookies_from_browser,
+                         have_ffmpeg, make_progress_hook(), saved, runtimes)
+    try:
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            code = ydl.download([url])
+    except DownloadError as exc:
+        code = None
+        if "Unsupported URL" in str(exc):
+            code = _try_page_fallback(url, opts, yt_dlp)
+        if code is None:
+            print(f"\n❌ {explain_error(exc, url)}")
+            if "Unsupported URL" in str(exc):
+                print("   No downloadable video was found in that page's HTML. If the video only appears after\n"
+                      "   you click a button or pass a bot check, download it in your browser or paste the\n"
+                      "   direct video link (.mp4 / .m3u8).")
+            return 1
+    print()
+    for path in saved:
+        print(f"✅ Saved: {path}")
+    if code:
+        print("❌ Some downloads failed.")
+        return 1
+    if not saved:
+        print("⚠️  Nothing was downloaded.")
+        return 1
+    return 0
+
+
+def run_batch(args, output_dir):
+    """clipr batch links.txt: download every link in the file, one after another."""
+    if not args.url:
+        print("❌ Usage: clipr batch links.txt   (one link per line)")
+        return 2
+    try:
+        links = commands.read_links(args.url)
+    except OSError as exc:
+        print(f"❌ Can't read {args.url}: {exc}")
+        return 1
+    if not links:
+        print("❌ No links found in that file.")
+        return 1
+    try:
+        import yt_dlp  # noqa: F401
+    except ImportError:
+        print("❌ yt-dlp is not installed. Run: clipr update")
+        return 1
+    failed = []
+    for i, link in enumerate(links, 1):
+        print(f"\n━━━ [{i}/{len(links)}] {link}")
+        try:
+            code = download(normalize_url(link), output_dir, args.quality, args.audio_only,
+                            args.playlist, args.cookies_from_browser)
+        except KeyboardInterrupt:
+            print("\n⏹️  Cancelled.")
+            return 130
+        if code:
+            failed.append(link)
+    print(f"\n✅ {len(links) - len(failed)} done, ❌ {len(failed)} failed")
+    for link in failed:
+        print(f"   failed: {link}")
+    return 1 if failed else 0
+
+
+def run_paste(args, output_dir):
+    """clipr paste: download whatever link(s) are on the clipboard."""
+    text = commands.clipboard_text()
+    if text is None:
+        print("❌ No clipboard tool found (Linux: install xclip, xsel or wl-clipboard). "
+              "Use: clipr URL")
+        return 1
+    links = commands.find_urls(text)
+    if not links:
+        print("❌ No link found on the clipboard. Copy a video link first, then run: clipr paste")
+        return 1
+    print(f"📋 {len(links)} link(s) from clipboard:")
+    for link in links:
+        print(f"   {link}")
+    import tempfile
+    with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as fh:
+        fh.write("\n".join(links))
+    try:
+        args.url = fh.name
+        return run_batch(args, output_dir)
+    finally:
+        try:
+            os.remove(fh.name)
+        except OSError:
+            pass
+
+
+COMMANDS = ("update", "doctor", "open", "list", "version", "info", "audio", "playlist", "batch", "paste", "clean", "check", "help")
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    command = None
+    if argv and argv[0].lower() in COMMANDS:
+        command = argv.pop(0).lower()
     parser = argparse.ArgumentParser(
-        prog='clipr',
-        description='🎬 Clipr - Grab any video. Instantly.',
+        prog="clipr",
+        description="🎬 Clipr - Grab any video. Instantly. (YouTube, Instagram, X, TikTok, Vimeo, and 1000+ more sites)",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  clipr https://youtube.com/watch?v=xyz          Download video at best quality
-  clipr https://youtube.com/watch?v=xyz -q 720p  Download at 720p
-  clipr https://youtube.com/watch?v=xyz -a       Download audio only (MP3)
-        """
+  clipr https://youtube.com/watch?v=xyz            Best quality video
+  clipr https://vimeo.com/12345 -q 720p            Cap at 720p
+  clipr https://x.com/user/status/123              Any supported site
+  clipr https://youtube.com/watch?v=xyz -a         Audio only (MP3)
+  clipr https://youtube.com/playlist?list=xyz      Whole playlist
+  clipr URL --info                                 Show details, don't download
+
+Handy commands (no need to type python):
+  clipr check             is a newer version available? (installs nothing)
+  clipr update            update Clipr + the yt-dlp engine
+  clipr doctor            check ffmpeg / JavaScript runtime / folder / updates
+  clipr open              open the downloads folder
+  clipr list              show your latest downloads
+  clipr info URL          details + available qualities        (same as URL --info)
+  clipr audio URL         audio only (MP3)                     (same as URL -a)
+  clipr playlist URL      whole playlist                       (same as URL -p)
+  clipr batch links.txt   download every link in a text file (one per line, # = comment)
+  clipr paste             download the link(s) you just copied (clipboard)
+  clipr clean             delete leftovers of interrupted downloads (.part files)
+  clipr version           show versions
+
+Saves to ~/Downloads/Clipr unless you pass -o.
+""",
     )
-    
-    # URL argument
-    parser.add_argument('url', nargs='?', default=None,
-                       help='YouTube URL to download')
-    
-    # Download options
-    parser.add_argument('-o', '--output', default=None,
-                       help='Output directory')
-    parser.add_argument('-q', '--quality', default=None,
-                       choices=['2160p', '1440p', '1080p', '720p', '480p', '360p'],
-                       help='Video quality (default: best available)')
-    parser.add_argument('-a', '--audio-only', action='store_true',
-                       help='Download audio only (MP3)')
-    
-    # Version
-    parser.add_argument('--version', action='version', version='Clipr 2.0.1')
-    
-    args = parser.parse_args()
-    
-    # Require URL
+    parser.add_argument("url", nargs="?", help="link to any video page")
+    parser.add_argument("-o", "--output", default=DEFAULT_OUTPUT_DIR,
+                        help=f"output directory (default: {DEFAULT_OUTPUT_DIR})")
+    parser.add_argument("-q", "--quality", type=parse_quality, default=None, metavar="HEIGHT",
+                        help="max video height, e.g. 1080p, 720p (default: best)")
+    parser.add_argument("-a", "--audio-only", action="store_true",
+                        help="download audio only (MP3 when ffmpeg is installed)")
+    parser.add_argument("-p", "--playlist", action="store_true",
+                        help="download the whole playlist when a link has both a video and a list")
+    parser.add_argument("--info", action="store_true",
+                        help="show title, duration and qualities without downloading")
+    parser.add_argument("--cookies-from-browser", metavar="BROWSER", default=None,
+                        help="use login cookies from a browser (chrome, firefox, edge, ...) "
+                             "for sites that need sign-in or show a bot check")
+    parser.add_argument("-y", "--yes", action="store_true", help="don't ask for confirmation (used by: clipr clean)")
+    parser.add_argument("--check", action="store_true", help="only check whether an update exists (with: update)")
+    parser.add_argument("-U", "--update", action="store_true", help="update Clipr (same as: clipr update)")
+    parser.add_argument("--version", action="store_true", help="show versions and exit")
+    args = parser.parse_args(argv)
+
+    output_dir = os.path.expanduser(args.output)
+
+    if command == "check" or ((args.update or command == "update") and args.check):
+        return commands.check_updates(__version__)
+    if args.update or command == "update":
+        return commands.self_update(__version__)
+    if args.version or command == "version":
+        return commands.show_version(__version__)
+    if command == "doctor":
+        return commands.doctor(__version__, output_dir)
+    if command == "open":
+        return commands.open_folder(output_dir)
+    if command == "list":
+        return commands.list_downloads(output_dir)
+    if command == "clean":
+        return commands.clean_partials(output_dir, args.yes)
+    if command == "paste":
+        return run_paste(args, output_dir)
+    if command == "help":
+        parser.print_help()
+        return 0
+    if command == "info":
+        args.info = True
+    elif command == "audio":
+        args.audio_only = True
+    elif command == "playlist":
+        args.playlist = True
+    elif command == "batch":
+        return run_batch(args, output_dir)
+
     if not args.url:
         parser.print_help()
-        print("\n❌ Error: Please provide a YouTube URL")
-        sys.exit(1)
-    
-    # Validate URL
-    if not is_valid_youtube_url(args.url):
-        print("❌ Invalid YouTube URL")
-        print("   Supported formats:")
-        print("   - https://youtube.com/watch?v=VIDEO_ID")
-        print("   - https://youtube.com/shorts/VIDEO_ID")
-        print("   - https://youtu.be/VIDEO_ID")
-        sys.exit(1)
-    
-    # Download
-    download_video(args.url, args.output, args.quality, args.audio_only)
+        print("\n❌ Please provide a video URL.")
+        return 2
+
+    try:
+        import yt_dlp  # noqa: F401
+    except ImportError:
+        print("❌ yt-dlp is not installed. Run: pip install -U clipr-yt")
+        return 1
+
+    if not looks_like_link(args.url):
+        print(f"❌ {unknown_command_message(args.url)}")
+        return 2
+
+    url = normalize_url(args.url)
+    try:
+        if args.info:
+            show_info(url, args.cookies_from_browser)
+            return 0
+        return download(url, output_dir, args.quality,
+                        args.audio_only, args.playlist, args.cookies_from_browser)
+    except KeyboardInterrupt:
+        print("\n⏹️  Cancelled.")
+        return 130
+    except Exception as exc:  # yt-dlp raises DownloadError/ExtractorError for bad links
+        print(f"\n❌ {explain_error(exc, url)}")
+        return 1
 
 
-if __name__ == '__main__':
-    main()
+if __name__ == "__main__":
+    sys.exit(main())

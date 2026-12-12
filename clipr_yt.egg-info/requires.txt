@@ -1,9 +1,0 @@
-pytubefix>=6.9.0
-tqdm>=4.66.0
-
-[dev]
-pytest>=8.0.0
-
-[web]
-flask>=3.0.0
-flask-cors>=4.0.0

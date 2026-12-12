@@ -2,6 +2,52 @@
 
 All notable changes to Clipr will be documented in this file.
 
+## [2.3.0] - 2026-12-12
+
+### Added
+- Built-in commands: `clipr update` (also `-U`; upgrades Clipr **and** yt-dlp, uses `pipx upgrade` if installed with pipx;
+  on Windows runs in a new window because clipr.exe can't replace itself), `doctor`, `open`, `list`, `info`, `audio`,
+  `playlist`, `batch FILE`, `check` (is an update available? installs nothing), `paste` (links from the clipboard), `clean` (remove unfinished `.part` files, asks first), `version`.
+- A mistyped command (`clipr updat`) no longer becomes a website lookup and a confusing DNS error: it says "not a link and not a Clipr command. Did you mean: clipr update".
+- Friendly message for DNS errors (Windows 11001 / `getaddrinfo failed`) with fixes; `doctor` warns when pypi.org is unreachable.
+- `clipr version`/`--version` no longer import yt-dlp (0.23s -> 0.07s).
+
+## [Unreleased] - repo/web fixes (not part of the PyPI package)
+
+- `api/index.py` (Vercel) ported to yt-dlp: any site; returns a direct media link instead of downloading on the server.
+- SSRF guard for web servers: links to private/loopback/metadata addresses are refused (`CLIPR_ALLOW_PRIVATE=1` to allow on a private LAN).
+- Removed `po_token.py` (YouTube tokens that were committed), the dead pytubefix code (`cli.py`, `youtube_downloader.py`,
+  `services/playlist_downloader.py`), and tracked build junk (`dist/`, `egg-info`, `__pycache__`, a 24 MB mp4). Added `LICENSE` (MIT).
+
+## [2.2.0] - 2026-12-12
+
+### Added
+- **Page fallback:** when yt-dlp has no extractor for a page, Clipr scans the page HTML for embedded video links
+  (`<video>`, `<source>`, `og:video`, `.mp4/.m3u8/.webm` URLs, including ones hidden in JSON) and downloads those.
+  It does not run JavaScript or bypass bot checks; button/captcha-gated pages get a clear message instead.
+- **Web UI is now all-site too:** `services/universal_downloader.py` (yt-dlp) replaces the pytubefix downloader;
+  any http(s) link is accepted; UI text no longer says "YouTube".
+
+### Changed
+- `requirements.txt` now installs `yt-dlp[default]` instead of pytubefix.
+
+## [2.1.0] - 2026-12-12 - Any video, any site
+
+### Changed
+- Download engine switched from pytubefix to **yt-dlp**: works on YouTube plus 1000+ other sites and direct video links.
+- CLI rewritten: `-q` accepts any height, `--info`, `--cookies-from-browser`, `-p` for playlists, clear exit codes (0 ok, 1 failed, 2 usage).
+- Auto-detects Node.js/Deno/Bun for YouTube; works without ffmpeg (single pre-merged file) and says so.
+- Dropped `tqdm`; lighter dependency set. Python 3.9+.
+- `python -m clipr` now works.
+
+### Fixed
+- 2.0.0 on PyPI was unusable: its `clipr` command pointed at `cli:main`, but the wheel did not contain `cli.py`, so every run crashed with `ModuleNotFoundError: No module named 'cli'`. (2.0.1 corrected the entry point.)
+- `pyproject.toml`: SPDX `license = "MIT"` needs setuptools>=77 (build requirement raised); removed package-data pointing at a nonexistent folder; version now has a single source (`clipr/__init__.py`).
+
+### Added
+- Offline test suite (`tests/`), `.gitignore`.
+
+---
 ## [2.0.0] - 2025-12-22 - Clipr Rebrand
 
 ### 🎨 Major Rebrand

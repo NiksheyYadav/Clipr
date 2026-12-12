@@ -44,16 +44,16 @@ Open `http://localhost:5000` in your browser.
 ### Command Line
 ```bash
 # Download video
-python cli.py https://youtube.com/watch?v=VIDEO_ID
+clipr https://youtube.com/watch?v=VIDEO_ID
 
 # Specific quality
-python cli.py https://youtube.com/watch?v=VIDEO_ID -q 1080p
+clipr https://youtube.com/watch?v=VIDEO_ID -q 1080p
 
 # Audio only
-python cli.py https://youtube.com/watch?v=VIDEO_ID -a
+clipr https://youtube.com/watch?v=VIDEO_ID -a
 
 # Playlist
-python cli.py https://youtube.com/playlist?list=PLAYLIST_ID
+clipr https://youtube.com/playlist?list=PLAYLIST_ID
 ```
 
 ## Troubleshooting

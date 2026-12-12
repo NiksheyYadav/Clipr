@@ -1,39 +1,43 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+# setuptools>=77 is needed for the SPDX `license = "MIT"` string below.
+requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "clipr-yt"
-version = "2.0.1"
-description = "Grab any video. Instantly. - YouTube video downloader with CLI and web interface"
+dynamic = ["version"]
+description = "Grab any video. Instantly. - Download video or audio from YouTube and 1000+ other sites (powered by yt-dlp)"
 readme = "README.md"
 license = "MIT"
 authors = [
     {name = "Nikshey Yadav", email = "niksheyyadav@gmail.com"}
 ]
-keywords = ["youtube", "downloader", "video", "audio", "mp3", "cli", "clipr"]
+keywords = ["video", "downloader", "yt-dlp", "youtube", "instagram", "twitter", "tiktok", "vimeo", "mp3", "cli", "clipr"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",
-    "Environment :: Web Environment",
     "Intended Audience :: End Users/Desktop",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.8",
     "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Multimedia :: Video",
-    "Topic :: Internet :: WWW/HTTP :: Indexing/Search",
 ]
-requires-python = ">=3.8"
+requires-python = ">=3.9"
 dependencies = [
-    "pytubefix>=6.9.0",
-    "tqdm>=4.66.0",
+    # [default] pulls in yt-dlp-ejs (YouTube challenge solver) and other small helpers.
+    "yt-dlp[default]",
 ]
 
 [project.optional-dependencies]
+# YouTube needs a JavaScript runtime. If you don't already have Node.js, Deno or Bun,
+# `pip install "clipr-yt[deno]"` installs Deno for you.
+deno = [
+    "yt-dlp[default,deno]",
+]
 web = [
     "flask>=3.0.0",
     "flask-cors>=4.0.0",
@@ -51,10 +55,12 @@ Issues = "https://github.com/NiksheyYadav/Clipr/issues"
 [project.scripts]
 clipr = "clipr.cli:main"
 
+[tool.setuptools.dynamic]
+version = {attr = "clipr.__version__"}
+
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["clipr", "clipr.*"]
 
-[tool.setuptools.package-data]
-clipr = ["static/**/*"]
-
+[tool.pytest.ini_options]
+testpaths = ["tests"]

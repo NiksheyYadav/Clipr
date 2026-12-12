@@ -11,7 +11,7 @@ from typing import Dict, List, Optional, Callable
 from enum import Enum
 import uuid
 
-from youtube_downloader import YouTubeDownloader, VideoInfo, DownloadProgress
+from services.universal_downloader import UniversalDownloader, VideoInfo, DownloadProgress
 from config import MAX_CONCURRENT_DOWNLOADS, DOWNLOAD_DIR
 
 
@@ -57,7 +57,7 @@ class DownloadManager:
         self._lock = threading.Lock()
         self._callbacks: List[Callable] = []
         
-        self.downloader = YouTubeDownloader(
+        self.downloader = UniversalDownloader(
             output_dir=self.output_dir,
             progress_callback=self._handle_progress
         )

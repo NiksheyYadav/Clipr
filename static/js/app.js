@@ -79,13 +79,9 @@ document.addEventListener('DOMContentLoaded', () => {
 // ========== Helpers ==========
 
 function isYouTubeUrl(url) {
-    const patterns = [
-        /youtube\.com\/watch\?v=/,
-        /youtube\.com\/shorts\//,
-        /youtu\.be\//,
-        /youtube\.com\/playlist\?list=/
-    ];
-    return patterns.some(p => p.test(url));
+    // Any http(s) link (or bare domain) is accepted; the server decides if it can be downloaded.
+    url = (url || '').trim();
+    return /^https?:\/\/\S+$/i.test(url) || /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(url);
 }
 
 // ========== API Functions ==========
@@ -93,13 +89,13 @@ function isYouTubeUrl(url) {
 async function fetchVideoInfo() {
     const url = elements.urlInput.value.trim();
     if (!url) {
-        showToast('Please enter a YouTube URL', 'error');
+        showToast('Please paste a video link', 'error');
         shakeElement(elements.urlInput.parentElement);
         return;
     }
 
     if (!isYouTubeUrl(url)) {
-        showToast('Please enter a valid YouTube URL', 'error');
+        showToast('Please enter a valid link (http/https)', 'error');
         shakeElement(elements.urlInput.parentElement);
         return;
     }

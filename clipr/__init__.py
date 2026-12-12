@@ -1,8 +1,8 @@
 """
 Clipr - Grab any video. Instantly.
 
-A powerful YouTube video downloader with CLI and web interface.
+Download video or audio from YouTube and 1000+ other sites, powered by yt-dlp.
 """
 
-__version__ = "2.0.1"
+__version__ = "2.3.0"
 __author__ = "Nikshey Yadav"

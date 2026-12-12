@@ -33,5 +33,5 @@ pip install pytubefix flask flask-cors tqdm
 python app.py
 
 # Or use CLI
-python cli.py <youtube-url>
+clipr <video-url>
 ```
