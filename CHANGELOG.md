@@ -2,6 +2,23 @@
 
 All notable changes to Clipr will be documented in this file.
 
+## [2.1.0] - 2026-12-12 - Any video, any site
+
+### Changed
+- Download engine switched from pytubefix to **yt-dlp**: works on YouTube plus 1000+ other sites and direct video links.
+- CLI rewritten: `-q` accepts any height, `--info`, `--cookies-from-browser`, `-p` for playlists, clear exit codes (0 ok, 1 failed, 2 usage).
+- Auto-detects Node.js/Deno/Bun for YouTube; works without ffmpeg (single pre-merged file) and says so.
+- Dropped `tqdm`; lighter dependency set. Python 3.9+.
+- `python -m clipr` now works.
+
+### Fixed
+- 2.0.0 on PyPI was unusable: its `clipr` command pointed at `cli:main`, but the wheel did not contain `cli.py`, so every run crashed with `ModuleNotFoundError: No module named 'cli'`. (2.0.1 corrected the entry point.)
+- `pyproject.toml`: SPDX `license = "MIT"` needs setuptools>=77 (build requirement raised); removed package-data pointing at a nonexistent folder; version now has a single source (`clipr/__init__.py`).
+
+### Added
+- Offline test suite (`tests/`), `.gitignore`.
+
+---
 ## [2.0.0] - 2025-12-22 - Clipr Rebrand
 
 ### 🎨 Major Rebrand
