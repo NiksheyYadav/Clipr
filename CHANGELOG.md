@@ -2,6 +2,22 @@
 
 All notable changes to Clipr will be documented in this file.
 
+## [2.4.0] - 2026-12-12 - Formats, codecs and audio
+
+### Added
+- `-f/--format`: video containers mp4, mkv, webm, mov, avi, flv (streams are copied, no re-encode) and audio formats
+  mp3, m4a, aac, opus, vorbis/ogg, flac, wav. `clipr audio URL -f flac` works too.
+- `-c/--codec`: prefer h264, h265/hevc, vp9, vp8 or av1.
+- `--audio-quality`: 0-10 (0 best) or a bitrate such as 192k / 320k.
+- `--recode`: re-encode into the chosen container when copying isn't possible (slow).
+- `-s/--select`: any yt-dlp format selector. `clipr formats` lists supported formats; `clipr formats URL` lists a link's streams.
+- Web API `/api/download` accepts optional `format` and `codec`.
+- Clear message (and cleanup of the half-written file) when a container can't hold the streams.
+
+### Notes
+- ALAC is not offered: yt-dlp does not really produce it.
+- Bare-number bitrates are used internally because yt-dlp silently ignores values like "320K".
+
 ## [2.3.0] - 2026-12-12
 
 ### Added

@@ -34,6 +34,24 @@ clipr URL --cookies-from-browser chrome                 # sign-in / "confirm you
 
 Files go to `~/Downloads/Clipr` by default. Run `clipr --help` for everything.
 
+### Formats, codecs and audio
+
+```bash
+clipr URL -f mkv                    # save as MKV (mp4, mkv, webm, mov, avi, flv): streams are copied, fast
+clipr URL -f mp4 -c h264            # MP4 with H.264 video: plays on every device
+clipr URL -c av1 -q 1080p           # prefer a codec (h264, h265/hevc, vp9, vp8, av1)
+clipr URL -f flac                   # audio only: mp3, m4a, aac, opus, vorbis (ogg), flac, wav
+clipr URL -f mp3 --audio-quality 320k
+clipr URL -f webm --recode          # force a re-encode when the streams don't fit (slow, uses CPU)
+clipr formats                       # list everything Clipr supports
+clipr formats URL                   # list every stream a link offers, then pick one:
+clipr URL -s 137+140                # advanced: any yt-dlp format selector
+```
+
+A codec you ask for wins over resolution (`-c h264` gives the best H.264 even if a bigger VP9 exists).
+Converting needs ffmpeg. Without it Clipr saves the site's original format and tells you.
+If a format can't hold the video's streams (for example H.264 inside WebM), Clipr says so and suggests `--recode`.
+
 ### Short commands (no `python` needed)
 
 | Command | What it does |
@@ -43,8 +61,9 @@ Files go to `~/Downloads/Clipr` by default. Run `clipr --help` for everything.
 | `clipr doctor` | checks ffmpeg, JavaScript runtime, download folder, and whether updates exist |
 | `clipr open` | open the downloads folder |
 | `clipr list` | your latest downloads, newest first |
+| `clipr formats [URL]` | supported output formats, or every stream a link offers |
 | `clipr info URL` | title, duration, available qualities (no download) |
-| `clipr audio URL` | audio only (MP3) |
+| `clipr audio URL` | audio only (MP3; add `-f flac` etc. for another format) |
 | `clipr playlist URL` | whole playlist |
 | `clipr batch links.txt` | download every link in a text file (one per line, `#` for comments) |
 | `clipr paste` | download the link(s) you just copied (reads the clipboard) |

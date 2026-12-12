@@ -10,6 +10,7 @@ from flask_cors import CORS
 from config import HOST, PORT, DEBUG, DOWNLOAD_DIR, VIDEO_QUALITIES, AUDIO_QUALITIES
 from services.download_manager import get_download_manager, DownloadStatus
 from utils.validators import is_valid_video_url, is_public_url
+from clipr import formats as clipr_formats
 
 # Initialize Flask app
 app = Flask(__name__, static_folder='static')
@@ -82,13 +83,17 @@ def start_download():
     Request body: {
         "url": "https://any-video-site.com/...",
         "quality": "1080p" (optional),
-        "audioOnly": false (optional)
+        "audioOnly": false (optional),
+        "format": "mkv|webm|mp3|flac|... (optional)",
+        "codec": "h264|h265|vp9|av1 (optional)"
     }
     """
     data = request.get_json()
     url = data.get('url', '').strip()
     quality = data.get('quality')
     audio_only = data.get('audioOnly', False)
+    fmt = data.get('format')    # e.g. mkv, webm, flac, mp3 (optional)
+    codec = data.get('codec')   # e.g. h264, av1 (optional)
     
     if not url:
         return jsonify({'error': 'URL is required'}), 400
@@ -100,10 +105,20 @@ def start_download():
         return jsonify({'error': 'Links to private/local addresses are not allowed'}), 400
     
     try:
+        if fmt:
+            fmt = clipr_formats.parse_format(fmt)
+        if codec:
+            codec = clipr_formats.parse_codec(codec)
+    except Exception as e:
+        return jsonify({'error': str(e)}), 400
+
+    try:
         download_id = manager.add_download(
             url=url,
             quality=quality,
-            audio_only=audio_only
+            audio_only=audio_only,
+            fmt=fmt,
+            codec=codec
         )
         
         return jsonify({

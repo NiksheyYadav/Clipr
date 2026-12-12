@@ -9,8 +9,9 @@ import os
 import re
 import shutil
 import sys
+import time
 
-from clipr import __version__, commands
+from clipr import __version__, commands, formats
 
 DEFAULT_OUTPUT_DIR = os.path.join(os.path.expanduser("~"), "Downloads", "Clipr")
 
@@ -108,16 +109,28 @@ def detect_js_runtimes():
 
 def build_options(output_dir, quality=None, audio_only=False, playlist=False,
                   cookies_from_browser=None, have_ffmpeg=None,
-                  progress_hook=None, saved_files=None, js_runtimes=None):
-    """Build the yt-dlp options dict (pure function, no network)."""
+                  progress_hook=None, saved_files=None, js_runtimes=None,
+                  fmt=None, codec=None, audio_quality=None, select=None, recode=False):
+    """Build the yt-dlp options dict (pure function, no network).
+
+    fmt:   output container (mp4, mkv, webm, mov, avi, flv) or audio format (mp3, m4a, flac, ...)
+    codec: preferred video codec (h264, h265, vp9, vp8, av1)
+    select: raw yt-dlp format selector (overrides the automatic choice)
+    recode: re-encode to the container instead of just copying streams (slow)
+    """
     if have_ffmpeg is None:
         have_ffmpeg = shutil.which("ffmpeg") is not None
+    kind, norm = formats.classify(fmt) if fmt else (None, None)
+    audio_format = norm if kind == "audio" else "mp3"
+    audio_only = audio_only or kind == "audio"
+    container = norm if kind == "video" and not audio_only else None
 
     single = "%(title).150B [%(id)s].%(ext)s"
     nested = "%(playlist_title).100B/%(playlist_index)03d - %(title).150B [%(id)s].%(ext)s"
 
     opts = {
-        "format": select_format(quality, audio_only, have_ffmpeg),
+        "format": select or (formats.audio_selector(audio_format, have_ffmpeg) if audio_only
+                             else select_format(quality, audio_only, have_ffmpeg)),
         "outtmpl": {
             "default": os.path.join(output_dir, single),
             "pl_video": os.path.join(output_dir, nested),
@@ -140,13 +153,21 @@ def build_options(output_dir, quality=None, audio_only=False, playlist=False,
     if js_runtimes:
         opts["js_runtimes"] = js_runtimes
     if have_ffmpeg and not audio_only:
-        opts["merge_output_format"] = "mp4"
+        opts["merge_output_format"] = container or "mp4"
+        if container:
+            # Remux = copy the streams into the new container (fast, lossless). Recode = re-encode (slow).
+            opts.setdefault("postprocessors", []).append(
+                {"key": "FFmpegVideoConvertor" if recode else "FFmpegVideoRemuxer",
+                 "preferedformat": container})
+    if not audio_only:
+        sort = formats.video_sort(container, codec)
+        if sort:
+            opts["format_sort"] = sort
     if audio_only and have_ffmpeg:
-        opts["postprocessors"] = [{
-            "key": "FFmpegExtractAudio",
-            "preferredcodec": "mp3",
-            "preferredquality": "0",
-        }]
+        pp = {"key": "FFmpegExtractAudio", "preferredcodec": audio_format}
+        if audio_format not in formats.LOSSLESS_AUDIO:
+            pp["preferredquality"] = audio_quality or "0"
+        opts["postprocessors"] = [pp]
     if cookies_from_browser:
         opts["cookiesfrombrowser"] = (cookies_from_browser,)
     if progress_hook:
@@ -235,12 +256,31 @@ def _try_page_fallback(url, opts, yt_dlp):
     return None
 
 
-def download(url, output_dir, quality, audio_only, playlist, cookies_from_browser):
+def _remove_broken_outputs(output_dir, fmt, since):
+    """After a failed convert, delete the half-written *.<fmt> file(s) created during this run."""
+    ext = "." + fmt.lower()
+    for root, _dirs, names in os.walk(output_dir):
+        for name in names:
+            full = os.path.join(root, name)
+            try:
+                if name.lower().endswith(ext) and os.path.getmtime(full) >= since:
+                    os.remove(full)
+            except OSError:
+                pass
+
+
+def download(url, output_dir, quality, audio_only, playlist, cookies_from_browser, **extra):
     """Download one URL. Returns a process exit code (0 = success)."""
     import yt_dlp
     from yt_dlp.utils import DownloadError
 
     have_ffmpeg = shutil.which("ffmpeg") is not None
+    fmt = extra.get("fmt")
+    if fmt and not have_ffmpeg and formats.classify(fmt)[0] == "video" and not audio_only:
+        print(f"⚠️  ffmpeg not found: can't convert to {fmt.upper()}; saving in the site's original format.")
+    if fmt and not have_ffmpeg and (audio_only or formats.classify(fmt)[0] == "audio") \
+            and formats.NATIVE_AUDIO_EXT.get(formats.classify(fmt)[1]) is None:
+        print(f"⚠️  ffmpeg not found: can't make {fmt.upper()} files; saving the original audio format.")
     if audio_only and not have_ffmpeg:
         print("⚠️  ffmpeg not found: saving audio in its original format instead of MP3.\n"
               "    Install ffmpeg to get real MP3 files.")
@@ -255,13 +295,22 @@ def download(url, output_dir, quality, audio_only, playlist, cookies_from_browse
 
     os.makedirs(output_dir, exist_ok=True)
     saved = []
+    started = time.time() - 2
     opts = build_options(output_dir, quality, audio_only, playlist, cookies_from_browser,
-                         have_ffmpeg, make_progress_hook(), saved, runtimes)
+                         have_ffmpeg, make_progress_hook(), saved, runtimes, **extra)
     try:
         with yt_dlp.YoutubeDL(opts) as ydl:
             code = ydl.download([url])
     except DownloadError as exc:
         code = None
+        low = str(exc).lower()
+        if extra.get("fmt") and any(k in low for k in ("remux", "postprocessing", "conversion failed", "ffmpeg")):
+            _remove_broken_outputs(output_dir, extra["fmt"], started)
+            how = "" if extra.get("recode") else "Add --recode to convert it (slower, uses CPU), or "
+            print(f"\n❌ Couldn't make a {extra['fmt'].upper()} file from this video's streams as they are.\n"
+                  f"   {how}pick another format (mkv holds almost anything). "
+                  f"The original download was kept in: {output_dir}")
+            return 1
         if "Unsupported URL" in str(exc):
             code = _try_page_fallback(url, opts, yt_dlp)
         if code is None:
@@ -306,7 +355,7 @@ def run_batch(args, output_dir):
         print(f"\n━━━ [{i}/{len(links)}] {link}")
         try:
             code = download(normalize_url(link), output_dir, args.quality, args.audio_only,
-                            args.playlist, args.cookies_from_browser)
+                            args.playlist, args.cookies_from_browser, **format_extras(args))
         except KeyboardInterrupt:
             print("\n⏹️  Cancelled.")
             return 130
@@ -345,7 +394,41 @@ def run_paste(args, output_dir):
             pass
 
 
-COMMANDS = ("update", "doctor", "open", "list", "version", "info", "audio", "playlist", "batch", "paste", "clean", "check", "help")
+def format_extras(args):
+    """Keyword options for download()/build_options() from parsed CLI args."""
+    return dict(fmt=args.format, codec=args.codec, audio_quality=args.audio_quality,
+                select=args.select, recode=args.recode)
+
+
+def show_formats(url, cookies_from_browser=None):
+    """List every stream a link offers (id, container, resolution, codecs, size)."""
+    import yt_dlp
+
+    opts = {"quiet": True, "no_warnings": True, "noplaylist": True, "skip_download": True}
+    runtimes = detect_js_runtimes()
+    if runtimes:
+        opts["js_runtimes"] = runtimes
+    if cookies_from_browser:
+        opts["cookiesfrombrowser"] = (cookies_from_browser,)
+    with yt_dlp.YoutubeDL(opts) as ydl:
+        info = ydl.extract_info(url, download=False)
+    if info.get("_type") == "playlist":
+        info = next((e for e in info.get("entries") or [] if e), info)
+    rows = info.get("formats") or []
+    print(f"📺 {info.get('title')}\n")
+    print(f"{'ID':<12}{'EXT':<6}{'RESOLUTION':<12}{'FPS':<5}{'VIDEO':<14}{'AUDIO':<14}{'SIZE':>10}")
+    for f in rows:
+        v = (f.get("vcodec") or "none").split(".")[0]
+        a = (f.get("acodec") or "none").split(".")[0]
+        size = f.get("filesize") or f.get("filesize_approx")
+        res = f.get("resolution") or ("audio only" if v == "none" else "?")
+        print(f"{str(f.get('format_id'))[:11]:<12}{str(f.get('ext'))[:5]:<6}{str(res)[:11]:<12}"
+              f"{str(f.get('fps') or '')[:4]:<5}{('-' if v == 'none' else v)[:13]:<14}"
+              f"{('-' if a == 'none' else a)[:13]:<14}{(f'{size / 1048576:.1f} MB' if size else ''):>10}")
+    print("\nPick one with:  clipr URL -s ID   (join video+audio with +, e.g. -s 137+140)")
+
+
+COMMANDS = ("update", "doctor", "open", "list", "version", "info", "audio", "playlist", "batch", "paste", "clean", "check", "formats", "help")
 
 
 def main(argv=None):
@@ -365,6 +448,9 @@ Examples:
   clipr https://youtube.com/watch?v=xyz -a         Audio only (MP3)
   clipr https://youtube.com/playlist?list=xyz      Whole playlist
   clipr URL --info                                 Show details, don't download
+  clipr URL -f mkv                                 Save as MKV (mp4 webm mov avi flv)
+  clipr URL -f flac                                Audio as FLAC (mp3 m4a opus wav aac vorbis)
+  clipr URL -c av1                                 Prefer a video codec (h264 h265 vp9 av1)
 
 Handy commands (no need to type python):
   clipr check             is a newer version available? (installs nothing)
@@ -373,6 +459,7 @@ Handy commands (no need to type python):
   clipr open              open the downloads folder
   clipr list              show your latest downloads
   clipr info URL          details + available qualities        (same as URL --info)
+  clipr formats [URL]     supported output formats, or every stream a link offers
   clipr audio URL         audio only (MP3)                     (same as URL -a)
   clipr playlist URL      whole playlist                       (same as URL -p)
   clipr batch links.txt   download every link in a text file (one per line, # = comment)
@@ -390,6 +477,16 @@ Saves to ~/Downloads/Clipr unless you pass -o.
                         help="max video height, e.g. 1080p, 720p (default: best)")
     parser.add_argument("-a", "--audio-only", action="store_true",
                         help="download audio only (MP3 when ffmpeg is installed)")
+    parser.add_argument("-f", "--format", type=formats.parse_format, default=None, metavar="FORMAT",
+                        help="output format. Video: mp4 mkv webm mov avi flv. Audio: mp3 m4a aac opus vorbis flac wav")
+    parser.add_argument("-c", "--codec", type=formats.parse_codec, default=None, metavar="CODEC",
+                        help="preferred video codec: h264, h265, vp9, vp8, av1")
+    parser.add_argument("--audio-quality", type=formats.parse_audio_quality, default=None, metavar="Q",
+                        help="audio quality: 0-10 (0 = best) or bitrate like 192k, 320k")
+    parser.add_argument("--recode", action="store_true",
+                        help="re-encode to the chosen video format instead of copying streams (slow, uses CPU)")
+    parser.add_argument("-s", "--select", default=None, metavar="SELECTOR",
+                        help="advanced: any yt-dlp format selector, e.g. 137+140 or bv*[fps>30]+ba")
     parser.add_argument("-p", "--playlist", action="store_true",
                         help="download the whole playlist when a link has both a video and a list")
     parser.add_argument("--info", action="store_true",
@@ -424,6 +521,13 @@ Saves to ~/Downloads/Clipr unless you pass -o.
     if command == "help":
         parser.print_help()
         return 0
+    if command == "formats" and not args.url:
+        print(formats.supported_table())
+        return 0
+    if args.audio_only and args.format and formats.classify(args.format)[0] == "video":
+        print(f"❌ -a (audio only) can't be combined with the video format '{args.format}'. "
+              f"Use an audio format: {', '.join(formats.AUDIO_FORMATS)}")
+        return 2
     if command == "info":
         args.info = True
     elif command == "audio":
@@ -450,11 +554,15 @@ Saves to ~/Downloads/Clipr unless you pass -o.
 
     url = normalize_url(args.url)
     try:
+        if command == "formats":
+            show_formats(url, args.cookies_from_browser)
+            return 0
         if args.info:
             show_info(url, args.cookies_from_browser)
             return 0
         return download(url, output_dir, args.quality,
-                        args.audio_only, args.playlist, args.cookies_from_browser)
+                        args.audio_only, args.playlist, args.cookies_from_browser,
+                        **format_extras(args))
     except KeyboardInterrupt:
         print("\n⏹️  Cancelled.")
         return 130

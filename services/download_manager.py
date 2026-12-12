@@ -32,6 +32,8 @@ class DownloadTask:
     title: str = ""
     quality: str = None
     audio_only: bool = False
+    fmt: str = None
+    codec: str = None
     status: DownloadStatus = DownloadStatus.QUEUED
     progress: float = 0.0
     message: str = ""
@@ -79,7 +81,9 @@ class DownloadManager:
         self,
         url: str,
         quality: str = None,
-        audio_only: bool = False
+        audio_only: bool = False,
+        fmt: str = None,
+        codec: str = None
     ) -> str:
         """
         Add a new download to the queue.
@@ -101,7 +105,9 @@ class DownloadManager:
             url=url,
             title=title,
             quality=quality,
-            audio_only=audio_only
+            audio_only=audio_only,
+            fmt=fmt,
+            codec=codec
         )
         
         with self._lock:
@@ -196,7 +202,9 @@ class DownloadManager:
                 url=task.url,
                 quality=task.quality,
                 audio_only=task.audio_only,
-                download_id=download_id
+                download_id=download_id,
+                fmt=task.fmt,
+                codec=task.codec
             )
             
             task.output_path = output_path

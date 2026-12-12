@@ -133,7 +133,7 @@ def test_batch_runs_each_link_and_reports_failures(tmp_path, monkeypatch, capsys
 def test_info_audio_playlist_aliases_set_flags(monkeypatch):
     got = {}
     monkeypatch.setattr(cli, "show_info", lambda url, c=None: got.setdefault("info", url) and 0)
-    monkeypatch.setattr(cli, "download", lambda url, out, q, audio, pl, c: got.update(audio=audio, pl=pl) or 0)
+    monkeypatch.setattr(cli, "download", lambda url, out, q, audio, pl, c, **kw: got.update(audio=audio, pl=pl) or 0)
     assert cli.main(["info", "https://a.com/v"]) == 0 and got["info"] == "https://a.com/v"
     assert cli.main(["audio", "https://a.com/v"]) == 0 and got["audio"] is True
     assert cli.main(["playlist", "https://a.com/v"]) == 0 and got["pl"] is True
