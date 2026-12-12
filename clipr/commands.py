@@ -1,0 +1,199 @@
+"""
+Small built-in commands so you never have to type `python -m ...`:
+
+  clipr update      upgrade Clipr + the yt-dlp engine
+  clipr doctor      check that everything needed is installed
+  clipr open        open the downloads folder
+  clipr list        show your latest downloads
+  clipr version     show versions (fast, doesn't load the engine)
+
+Everything here is import-light on purpose (no yt-dlp import) so these start instantly.
+"""
+import os
+import platform
+import shutil
+import subprocess
+import sys
+import time
+from importlib import metadata
+
+PACKAGE = "clipr-yt"
+VIDEO_EXTS = {".mp4", ".mkv", ".webm", ".mov", ".m4v", ".avi", ".mp3", ".m4a", ".opus", ".ogg", ".wav", ".flac"}
+
+
+def installed_version(dist):
+    """Version of an installed package without importing it (importing yt-dlp takes ~0.3s)."""
+    try:
+        return metadata.version(dist)
+    except metadata.PackageNotFoundError:
+        return None
+
+
+def latest_version(dist=PACKAGE, timeout=4):
+    """Latest version on PyPI, or None when offline / blocked."""
+    import json
+    import urllib.request
+    try:
+        with urllib.request.urlopen(f"https://pypi.org/pypi/{dist}/json", timeout=timeout) as resp:
+            return json.load(resp)["info"]["version"]
+    except Exception:
+        return None
+
+
+def _vkey(v):
+    parts = []
+    for p in (v or "0").split("."):
+        digits = "".join(ch for ch in p if ch.isdigit())
+        parts.append(int(digits) if digits else 0)
+    return tuple(parts)
+
+
+# ---------------------------------------------------------------- version
+def show_version(clipr_version):
+    engine = installed_version("yt-dlp") or "not installed"
+    print(f"Clipr {clipr_version} (yt-dlp {engine})")
+    return 0
+
+
+# ---------------------------------------------------------------- update
+def update_command():
+    """pip command that upgrades Clipr AND yt-dlp (sites break often; the engine matters most)."""
+    if "pipx" in sys.prefix.lower().replace("\\", "/").split("/"):
+        return ["pipx", "upgrade", "--include-injected", PACKAGE]
+    return [sys.executable, "-m", "pip", "install", "--upgrade", "--upgrade-strategy", "eager",
+            PACKAGE, "yt-dlp[default]"]
+
+
+def self_update(clipr_version):
+    cmd = update_command()
+    print(f"Current: Clipr {clipr_version}")
+    latest = latest_version()
+    if latest and _vkey(latest) <= _vkey(clipr_version):
+        print(f"✅ Clipr is already the latest ({latest}). Updating the yt-dlp engine anyway...")
+    elif latest:
+        print(f"⬆️  New version available: {latest}")
+    print(f"🔄 Running: {' '.join(cmd)}")
+    if os.name == "nt":
+        # Windows can't replace clipr.exe while it is running, so run pip in its own window
+        # after we exit. The window stays open so you can read the result.
+        wrapped = " ".join(f'"{c}"' if " " in c else c for c in cmd)
+        subprocess.Popen(f'cmd /k "{wrapped} & echo. & echo Done. Close this window and run: clipr version"',
+                         creationflags=subprocess.CREATE_NEW_CONSOLE)
+        print("   Update started in a new window. When it says Done, run: clipr version")
+        return 0
+    code = subprocess.call(cmd)
+    if code == 0:
+        print("✅ Updated. Run: clipr version")
+    else:
+        print(f"❌ Update failed. Try manually:  {' '.join(cmd)}")
+    return code
+
+
+# ---------------------------------------------------------------- doctor
+def doctor(clipr_version, output_dir):
+    problems = 0
+
+    def ok(msg):
+        print(f"✅ {msg}")
+
+    def warn(msg, fix):
+        nonlocal problems
+        problems += 1
+        print(f"⚠️  {msg}\n     → {fix}")
+
+    print(f"🩺 Clipr doctor  ({platform.system()} {platform.release()})\n")
+    ok(f"Python {platform.python_version()}")
+    if sys.version_info < (3, 9):
+        warn("Python is older than 3.9", "install a newer Python from python.org")
+
+    latest = latest_version()
+    if latest is None:
+        print("ℹ️  Couldn't check PyPI for updates (offline?)")
+    elif _vkey(latest) > _vkey(clipr_version):
+        warn(f"Clipr {clipr_version} is outdated (latest {latest})", "run: clipr update")
+    else:
+        ok(f"Clipr {clipr_version} (up to date)")
+
+    engine = installed_version("yt-dlp")
+    if engine:
+        ok(f"yt-dlp {engine}")
+        latest_engine = latest_version("yt-dlp")
+        if latest_engine and _vkey(latest_engine) > _vkey(engine):
+            warn(f"yt-dlp {engine} is outdated (latest {latest_engine}); sites change often", "run: clipr update")
+    else:
+        warn("yt-dlp is not installed", "run: clipr update")
+
+    ffmpeg = shutil.which("ffmpeg")
+    if ffmpeg:
+        ok(f"ffmpeg: {ffmpeg}")
+    else:
+        warn("ffmpeg not found (needed for best quality and MP3)",
+             "Windows: winget install ffmpeg | macOS: brew install ffmpeg | Linux: sudo apt install ffmpeg")
+
+    runtimes = [n for n in ("deno", "node", "bun") if shutil.which(n)]
+    if runtimes:
+        ok(f"JavaScript runtime for YouTube: {', '.join(runtimes)}")
+    else:
+        warn("No JavaScript runtime (YouTube may fail with HTTP 403)",
+             'install Node.js from nodejs.org, or: pip install -U "clipr-yt[deno]"')
+
+    try:
+        os.makedirs(output_dir, exist_ok=True)
+        probe = os.path.join(output_dir, ".clipr_write_test")
+        with open(probe, "w") as fh:
+            fh.write("ok")
+        os.remove(probe)
+        ok(f"Download folder is writable: {output_dir}")
+    except OSError as exc:
+        warn(f"Can't write to {output_dir} ({exc})", "choose another folder with: clipr URL -o FOLDER")
+
+    scripts = os.path.dirname(sys.executable)
+    print()
+    print("🎉 All good!" if not problems else f"Found {problems} thing(s) to fix (see → hints above).")
+    _ = scripts
+    return 0 if not problems else 1
+
+
+# ---------------------------------------------------------------- open / list
+def open_folder(path):
+    os.makedirs(path, exist_ok=True)
+    try:
+        if os.name == "nt":
+            os.startfile(path)  # noqa: S606 - opens a folder in Explorer
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", path])
+        else:
+            subprocess.Popen(["xdg-open", path])
+    except Exception as exc:
+        print(f"❌ Couldn't open the folder ({exc}). It is here: {path}")
+        return 1
+    print(f"📂 {path}")
+    return 0
+
+
+def list_downloads(path, limit=10):
+    if not os.path.isdir(path):
+        print(f"No downloads yet. Folder: {path}")
+        return 0
+    files = []
+    for root, _dirs, names in os.walk(path):
+        for name in names:
+            if os.path.splitext(name)[1].lower() in VIDEO_EXTS:
+                full = os.path.join(root, name)
+                st = os.stat(full)
+                files.append((st.st_mtime, st.st_size, os.path.relpath(full, path)))
+    if not files:
+        print(f"No downloads yet. Folder: {path}")
+        return 0
+    files.sort(reverse=True)
+    print(f"📁 {path}  ({len(files)} file(s), newest first)\n")
+    for mtime, size, rel in files[:limit]:
+        print(f"  {time.strftime('%d %b %H:%M', time.localtime(mtime))}  {size / 1048576:8.1f} MB  {rel}")
+    return 0
+
+
+# ---------------------------------------------------------------- batch
+def read_links(path):
+    """Links from a text file: one per line, blank lines and #comments ignored."""
+    with open(path, encoding="utf-8-sig") as fh:
+        return [ln.strip() for ln in fh if ln.strip() and not ln.strip().startswith("#")]

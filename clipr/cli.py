@@ -10,7 +10,7 @@ import re
 import shutil
 import sys
 
-from clipr import __version__
+from clipr import __version__, commands
 
 DEFAULT_OUTPUT_DIR = os.path.join(os.path.expanduser("~"), "Downloads", "Clipr")
 
@@ -248,27 +248,49 @@ def download(url, output_dir, quality, audio_only, playlist, cookies_from_browse
     return 0
 
 
-def self_update():
-    """`clipr update`: upgrade Clipr and its yt-dlp engine with pip."""
-    import subprocess
+def run_batch(args, output_dir):
+    """clipr batch links.txt: download every link in the file, one after another."""
+    if not args.url:
+        print("❌ Usage: clipr batch links.txt   (one link per line)")
+        return 2
+    try:
+        links = commands.read_links(args.url)
+    except OSError as exc:
+        print(f"❌ Can't read {args.url}: {exc}")
+        return 1
+    if not links:
+        print("❌ No links found in that file.")
+        return 1
+    try:
+        import yt_dlp  # noqa: F401
+    except ImportError:
+        print("❌ yt-dlp is not installed. Run: clipr update")
+        return 1
+    failed = []
+    for i, link in enumerate(links, 1):
+        print(f"\n━━━ [{i}/{len(links)}] {link}")
+        try:
+            code = download(normalize_url(link), output_dir, args.quality, args.audio_only,
+                            args.playlist, args.cookies_from_browser)
+        except KeyboardInterrupt:
+            print("\n⏹️  Cancelled.")
+            return 130
+        if code:
+            failed.append(link)
+    print(f"\n✅ {len(links) - len(failed)} done, ❌ {len(failed)} failed")
+    for link in failed:
+        print(f"   failed: {link}")
+    return 1 if failed else 0
 
-    cmd = [sys.executable, "-m", "pip", "install", "--upgrade", "clipr-yt"]
-    print(f"🔄 Updating: {' '.join(cmd)}")
-    if os.name == "nt":
-        # Windows can't replace clipr.exe while it is running, so let pip run in its own
-        # window after we exit.
-        subprocess.Popen(cmd + ["--no-cache-dir"], creationflags=subprocess.CREATE_NEW_CONSOLE)
-        print("   Update started in a new window. When it finishes, run: clipr --version")
-        return 0
-    code = subprocess.call(cmd)
-    if code == 0:
-        print("✅ Updated. Run: clipr --version")
-    else:
-        print("❌ Update failed. Try manually: python -m pip install -U clipr-yt")
-    return code
+
+COMMANDS = ("update", "doctor", "open", "list", "version", "info", "audio", "playlist", "batch", "help")
 
 
 def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    command = None
+    if argv and argv[0].lower() in COMMANDS:
+        command = argv.pop(0).lower()
     parser = argparse.ArgumentParser(
         prog="clipr",
         description="🎬 Clipr - Grab any video. Instantly. (YouTube, Instagram, X, TikTok, Vimeo, and 1000+ more sites)",
@@ -281,7 +303,17 @@ Examples:
   clipr https://youtube.com/watch?v=xyz -a         Audio only (MP3)
   clipr https://youtube.com/playlist?list=xyz      Whole playlist
   clipr URL --info                                 Show details, don't download
-  clipr update                                     Update Clipr to the latest version
+
+Handy commands (no need to type python):
+  clipr update            update Clipr + the yt-dlp engine
+  clipr doctor            check ffmpeg / JavaScript runtime / folder / updates
+  clipr open              open the downloads folder
+  clipr list              show your latest downloads
+  clipr info URL          details + available qualities        (same as URL --info)
+  clipr audio URL         audio only (MP3)                     (same as URL -a)
+  clipr playlist URL      whole playlist                       (same as URL -p)
+  clipr batch links.txt   download every link in a text file (one per line, # = comment)
+  clipr version           show versions
 
 Saves to ~/Downloads/Clipr unless you pass -o.
 """,
@@ -304,17 +336,29 @@ Saves to ~/Downloads/Clipr unless you pass -o.
     parser.add_argument("--version", action="store_true", help="show versions and exit")
     args = parser.parse_args(argv)
 
-    if args.update or (args.url or "").lower() == "update":
-        return self_update()
+    output_dir = os.path.expanduser(args.output)
 
-    if args.version:
-        try:
-            import yt_dlp.version
-            engine = yt_dlp.version.__version__
-        except ImportError:
-            engine = "not installed"
-        print(f"Clipr {__version__} (yt-dlp {engine})")
+    if args.update or command == "update":
+        return commands.self_update(__version__)
+    if args.version or command == "version":
+        return commands.show_version(__version__)
+    if command == "doctor":
+        return commands.doctor(__version__, output_dir)
+    if command == "open":
+        return commands.open_folder(output_dir)
+    if command == "list":
+        return commands.list_downloads(output_dir)
+    if command == "help":
+        parser.print_help()
         return 0
+    if command == "info":
+        args.info = True
+    elif command == "audio":
+        args.audio_only = True
+    elif command == "playlist":
+        args.playlist = True
+    elif command == "batch":
+        return run_batch(args, output_dir)
 
     if not args.url:
         parser.print_help()
@@ -332,7 +376,7 @@ Saves to ~/Downloads/Clipr unless you pass -o.
         if args.info:
             show_info(url, args.cookies_from_browser)
             return 0
-        return download(url, os.path.expanduser(args.output), args.quality,
+        return download(url, output_dir, args.quality,
                         args.audio_only, args.playlist, args.cookies_from_browser)
     except KeyboardInterrupt:
         print("\n⏹️  Cancelled.")

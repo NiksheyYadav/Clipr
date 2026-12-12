@@ -83,9 +83,68 @@ def test_public_url_guard_blocks_private_targets():
     assert not is_public_url("http://localhost/x")
 
 
-def test_update_subcommand_is_not_treated_as_a_url(monkeypatch, capsys):
+def test_update_subcommand_is_not_treated_as_a_url(monkeypatch):
     calls = []
-    monkeypatch.setattr(cli, "self_update", lambda: calls.append("update") or 0)
+    monkeypatch.setattr(cli.commands, "self_update", lambda v: calls.append("update") or 0)
     assert cli.main(["update"]) == 0
     assert cli.main(["-U"]) == 0
     assert calls == ["update", "update"]
+
+
+def test_version_command_does_not_import_yt_dlp(capsys):
+    import sys
+    sys.modules.pop("yt_dlp", None)
+    assert cli.main(["version"]) == 0
+    assert __version__ in capsys.readouterr().out
+    assert "yt_dlp" not in sys.modules
+
+
+def test_list_and_open_with_empty_folder(tmp_path, capsys):
+    assert cli.main(["list", "-o", str(tmp_path)]) == 0
+    assert "No downloads yet" in capsys.readouterr().out
+
+
+def test_list_shows_newest_first(tmp_path, capsys):
+    import os
+    a = tmp_path / "old.mp4"; a.write_bytes(b"x" * 10)
+    b = tmp_path / "sub"; b.mkdir(); c = b / "new.mkv"; c.write_bytes(b"y" * 10)
+    os.utime(a, (1, 1))
+    (tmp_path / "notes.txt").write_text("ignore me")
+    assert cli.main(["list", "-o", str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert out.index("new.mkv") < out.index("old.mp4") and "notes.txt" not in out
+
+
+def test_read_links_skips_blanks_and_comments(tmp_path):
+    f = tmp_path / "links.txt"
+    f.write_text("\ufeff# my list\nhttps://a.com/1\n\n  https://b.com/2  \n")
+    assert cli.commands.read_links(str(f)) == ["https://a.com/1", "https://b.com/2"]
+
+
+def test_batch_runs_each_link_and_reports_failures(tmp_path, monkeypatch, capsys):
+    f = tmp_path / "l.txt"; f.write_text("https://a.com/1\nhttps://b.com/2\n")
+    seen = []
+    monkeypatch.setattr(cli, "download", lambda url, *a, **k: seen.append(url) or (1 if "b.com" in url else 0))
+    assert cli.main(["batch", str(f), "-o", str(tmp_path)]) == 1
+    assert seen == ["https://a.com/1", "https://b.com/2"]
+    assert "1 done" in capsys.readouterr().out
+
+
+def test_info_audio_playlist_aliases_set_flags(monkeypatch):
+    got = {}
+    monkeypatch.setattr(cli, "show_info", lambda url, c=None: got.setdefault("info", url) and 0)
+    monkeypatch.setattr(cli, "download", lambda url, out, q, audio, pl, c: got.update(audio=audio, pl=pl) or 0)
+    assert cli.main(["info", "https://a.com/v"]) == 0 and got["info"] == "https://a.com/v"
+    assert cli.main(["audio", "https://a.com/v"]) == 0 and got["audio"] is True
+    assert cli.main(["playlist", "https://a.com/v"]) == 0 and got["pl"] is True
+
+
+def test_update_command_upgrades_the_engine_too(monkeypatch):
+    monkeypatch.setattr(cli.commands.sys, "prefix", "/home/u/.venv")
+    cmd = cli.commands.update_command()
+    assert "yt-dlp[default]" in cmd and "eager" in cmd
+
+
+def test_update_command_uses_pipx_when_installed_with_pipx(monkeypatch):
+    monkeypatch.setattr(cli.commands.sys, "prefix", "/home/u/.local/pipx/venvs/clipr-yt")
+    assert cli.commands.update_command()[:2] == ["pipx", "upgrade"]

@@ -5,8 +5,10 @@ All notable changes to Clipr will be documented in this file.
 ## [2.2.1] - 2026-12-12
 
 ### Added
-- `clipr update` (also `clipr -U`): upgrades Clipr and yt-dlp via pip. On Windows it runs pip in a new window,
-  because clipr.exe can't be replaced while it is running.
+- Built-in commands: `clipr update` (also `-U`; upgrades Clipr **and** yt-dlp, uses `pipx upgrade` if installed with pipx;
+  on Windows runs in a new window because clipr.exe can't replace itself), `doctor`, `open`, `list`, `info`, `audio`,
+  `playlist`, `batch FILE`, `version`.
+- `clipr version`/`--version` no longer import yt-dlp (0.23s -> 0.07s).
 
 ## [Unreleased] - repo/web fixes (not part of the PyPI package)
 

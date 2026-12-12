@@ -34,11 +34,26 @@ clipr URL --cookies-from-browser chrome                 # sign-in / "confirm you
 
 Files go to `~/Downloads/Clipr` by default. Run `clipr --help` for everything.
 
+### Short commands (no `python` needed)
+
+| Command | What it does |
+|---------|--------------|
+| `clipr update` | update Clipr **and** the yt-dlp engine (do this whenever a site stops working) |
+| `clipr doctor` | checks ffmpeg, JavaScript runtime, download folder, and whether updates exist |
+| `clipr open` | open the downloads folder |
+| `clipr list` | your latest downloads, newest first |
+| `clipr info URL` | title, duration, available qualities (no download) |
+| `clipr audio URL` | audio only (MP3) |
+| `clipr playlist URL` | whole playlist |
+| `clipr batch links.txt` | download every link in a text file (one per line, `#` for comments) |
+| `clipr version` | show versions |
+
+
 **`clipr` not found after install?** pip's scripts folder isn't on your PATH (common on Windows).
 Use `python -m clipr URL` instead, or run `python -m pip install --user pipx && pipx install clipr-yt`.
 
-**Update** (also when a site stops working): `clipr update`, or `python -m pip install -U clipr-yt`.
-If your `clipr --version` is older than 2.2, old versions have no `update`; run the pip command above once.
+**Update:** `clipr update`. If your `clipr version` is older than 2.2.1 it has no `update` yet; run
+`python -m pip install -U clipr-yt` once.
 
 ## Light on resources
 
