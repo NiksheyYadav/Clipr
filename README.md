@@ -38,6 +38,7 @@ Files go to `~/Downloads/Clipr` by default. Run `clipr --help` for everything.
 
 | Command | What it does |
 |---------|--------------|
+| `clipr check` | tells you if a newer Clipr / yt-dlp exists (installs nothing; also `clipr check update`) |
 | `clipr update` | update Clipr **and** the yt-dlp engine (do this whenever a site stops working) |
 | `clipr doctor` | checks ffmpeg, JavaScript runtime, download folder, and whether updates exist |
 | `clipr open` | open the downloads folder |

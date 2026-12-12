@@ -283,3 +283,35 @@ def clean_partials(path, yes=False):
             print(f"  couldn't delete {full}: {exc}")
     print(f"🧹 Deleted {removed} file(s), freed {total / 1048576:.1f} MB.")
     return 0
+
+
+# ---------------------------------------------------------------- check (no install)
+def check_updates(clipr_version):
+    """`clipr check`: say whether Clipr / yt-dlp have newer versions. Installs nothing."""
+    rows = [("Clipr", PACKAGE, clipr_version), ("yt-dlp", "yt-dlp", installed_version("yt-dlp"))]
+    outdated = offline = False
+    print("🔎 Checking for updates...\n")
+    for label, dist, current in rows:
+        latest = latest_version(dist)
+        if current is None:
+            print(f"⚠️  {label}: not installed")
+            outdated = True
+        elif latest is None:
+            print(f"ℹ️  {label} {current}: couldn't reach PyPI")
+            offline = True
+        elif _vkey(latest) > _vkey(current):
+            print(f"⬆️  {label} {current} → {latest} available")
+            outdated = True
+        elif _vkey(current) > _vkey(latest):
+            print(f"✅ {label} {current} (newer than PyPI's {latest}: a development build)")
+        else:
+            print(f"✅ {label} {current} (latest)")
+    print()
+    if outdated:
+        print("Run:  clipr update")
+    elif offline:
+        print("Check your internet connection and try again.")
+        return 1
+    else:
+        print("You're up to date. 🎉")
+    return 0

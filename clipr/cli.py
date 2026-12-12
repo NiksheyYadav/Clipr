@@ -310,7 +310,7 @@ def run_paste(args, output_dir):
             pass
 
 
-COMMANDS = ("update", "doctor", "open", "list", "version", "info", "audio", "playlist", "batch", "paste", "clean", "help")
+COMMANDS = ("update", "doctor", "open", "list", "version", "info", "audio", "playlist", "batch", "paste", "clean", "check", "help")
 
 
 def main(argv=None):
@@ -332,6 +332,7 @@ Examples:
   clipr URL --info                                 Show details, don't download
 
 Handy commands (no need to type python):
+  clipr check             is a newer version available? (installs nothing)
   clipr update            update Clipr + the yt-dlp engine
   clipr doctor            check ffmpeg / JavaScript runtime / folder / updates
   clipr open              open the downloads folder
@@ -362,12 +363,15 @@ Saves to ~/Downloads/Clipr unless you pass -o.
                         help="use login cookies from a browser (chrome, firefox, edge, ...) "
                              "for sites that need sign-in or show a bot check")
     parser.add_argument("-y", "--yes", action="store_true", help="don't ask for confirmation (used by: clipr clean)")
+    parser.add_argument("--check", action="store_true", help="only check whether an update exists (with: update)")
     parser.add_argument("-U", "--update", action="store_true", help="update Clipr (same as: clipr update)")
     parser.add_argument("--version", action="store_true", help="show versions and exit")
     args = parser.parse_args(argv)
 
     output_dir = os.path.expanduser(args.output)
 
+    if command == "check" or ((args.update or command == "update") and args.check):
+        return commands.check_updates(__version__)
     if args.update or command == "update":
         return commands.self_update(__version__)
     if args.version or command == "version":

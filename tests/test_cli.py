@@ -181,3 +181,24 @@ def test_clean_removes_only_partial_files(tmp_path, capsys):
     assert (tmp_path / "a.mp4.part").exists()
     assert cli.main(["clean", "-y", "-o", str(tmp_path)]) == 0
     assert [p.name for p in tmp_path.rglob("*") if p.is_file()] == ["done.mp4"]
+
+
+def test_check_reports_updates_without_installing(monkeypatch, capsys):
+    monkeypatch.setattr(cli.commands, "latest_version", lambda dist="clipr-yt", timeout=4: "9.9.9")
+    monkeypatch.setattr(cli.commands, "installed_version", lambda d: "1.0.0")
+    called = []
+    monkeypatch.setattr(cli.commands.subprocess, "call", lambda *a, **k: called.append(a) or 0)
+    for argv in (["check"], ["check", "update"], ["update", "--check"]):
+        assert cli.main(argv) == 0
+    out = capsys.readouterr().out
+    assert "→ 9.9.9 available" in out and "clipr update" in out
+    assert called == []
+
+
+def test_check_up_to_date_and_offline(monkeypatch, capsys):
+    monkeypatch.setattr(cli.commands, "installed_version", lambda d: "5.0.0")
+    monkeypatch.setattr(cli.commands, "latest_version", lambda dist="clipr-yt", timeout=4: "5.0.0")
+    monkeypatch.setattr(cli, "__version__", "5.0.0")
+    assert cli.main(["check"]) == 0 and "up to date" in capsys.readouterr().out
+    monkeypatch.setattr(cli.commands, "latest_version", lambda dist="clipr-yt", timeout=4: None)
+    assert cli.main(["check"]) == 1
