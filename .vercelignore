@@ -1,0 +1,4 @@
+# Vercel builds the web app (api/index.py) from requirements.txt.
+# pyproject.toml describes the PyPI CLI package, where Flask is only an
+# optional extra; if Vercel sees it, Flask is never installed.
+pyproject.toml
