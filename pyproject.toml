@@ -64,3 +64,4 @@ include = ["clipr", "clipr.*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]

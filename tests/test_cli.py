@@ -117,7 +117,7 @@ def test_list_shows_newest_first(tmp_path, capsys):
 
 def test_read_links_skips_blanks_and_comments(tmp_path):
     f = tmp_path / "links.txt"
-    f.write_text("\ufeff# my list\nhttps://a.com/1\n\n  https://b.com/2  \n")
+    f.write_text("\ufeff# my list\nhttps://a.com/1\n\n  https://b.com/2  \n", encoding="utf-8")
     assert cli.commands.read_links(str(f)) == ["https://a.com/1", "https://b.com/2"]
 
 
@@ -133,7 +133,7 @@ def test_batch_runs_each_link_and_reports_failures(tmp_path, monkeypatch, capsys
 def test_info_audio_playlist_aliases_set_flags(monkeypatch):
     got = {}
     monkeypatch.setattr(cli, "show_info", lambda url, c=None: got.setdefault("info", url) and 0)
-    monkeypatch.setattr(cli, "download", lambda url, out, q, audio, pl, c: got.update(audio=audio, pl=pl) or 0)
+    monkeypatch.setattr(cli, "download", lambda url, out, q, audio, pl, c, **kw: got.update(audio=audio, pl=pl) or 0)
     assert cli.main(["info", "https://a.com/v"]) == 0 and got["info"] == "https://a.com/v"
     assert cli.main(["audio", "https://a.com/v"]) == 0 and got["audio"] is True
     assert cli.main(["playlist", "https://a.com/v"]) == 0 and got["pl"] is True

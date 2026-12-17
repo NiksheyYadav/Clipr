@@ -64,6 +64,23 @@ def update_command():
             PACKAGE, "yt-dlp[default]"]
 
 
+def _is_windows():
+    return os.name == "nt"
+
+
+def windows_update_launcher(cmd):
+    """Argument list that runs `cmd` in a NEW console window and keeps it open.
+
+    clipr.exe can't be replaced while it is running, so on Windows we hand pip to a separate Python
+    process and exit. Passing the command as a list (no cmd.exe string building) means paths with
+    spaces or & need no quoting tricks.
+    """
+    helper = ("import subprocess, sys; r = subprocess.call(sys.argv[1:]); print(); "
+              "print('Done. Run: clipr version' if r == 0 else 'FAILED (exit code %d)' % r); "
+              "input('Press Enter to close this window...')")
+    return [sys.executable, "-c", helper, *cmd]
+
+
 def self_update(clipr_version):
     cmd = update_command()
     print(f"Current: Clipr {clipr_version}")
@@ -73,12 +90,8 @@ def self_update(clipr_version):
     elif latest:
         print(f"⬆️  New version available: {latest}")
     print(f"🔄 Running: {' '.join(cmd)}")
-    if os.name == "nt":
-        # Windows can't replace clipr.exe while it is running, so run pip in its own window
-        # after we exit. The window stays open so you can read the result.
-        wrapped = " ".join(f'"{c}"' if " " in c else c for c in cmd)
-        subprocess.Popen(f'cmd /k "{wrapped} & echo. & echo Done. Close this window and run: clipr version"',
-                         creationflags=subprocess.CREATE_NEW_CONSOLE)
+    if _is_windows():
+        subprocess.Popen(windows_update_launcher(cmd), creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
         print("   Update started in a new window. When it says Done, run: clipr version")
         return 0
     code = subprocess.call(cmd)
@@ -224,7 +237,8 @@ def find_urls(text):
 def clipboard_text():
     """Text from the system clipboard, or None if no clipboard tool is available."""
     if os.name == "nt":
-        cmds = [["powershell", "-NoProfile", "-Command", "Get-Clipboard -Raw"]]
+        cmds = [["powershell", "-NoProfile", "-Command",
+                 "[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-Clipboard -Raw"]]
     elif sys.platform == "darwin":
         cmds = [["pbpaste"]]
     else:
@@ -234,7 +248,7 @@ def clipboard_text():
         if shutil.which(cmd[0]) is None:
             continue
         try:
-            out = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
+            out = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5)
         except (OSError, subprocess.SubprocessError):
             continue
         if out.returncode == 0:
@@ -243,7 +257,8 @@ def clipboard_text():
 
 
 # ---------------------------------------------------------------- clean
-PARTIAL_SUFFIXES = (".part", ".ytdl", ".temp", ".tmp")
+# Only yt-dlp's own leftovers. (.tmp/.temp are too generic: other programs use them.)
+PARTIAL_SUFFIXES = (".part", ".ytdl")
 
 
 def _is_partial(name):
@@ -256,6 +271,13 @@ def clean_partials(path, yes=False):
     if not os.path.isdir(path):
         print(f"Nothing to clean. Folder: {path}")
         return 0
+    real = os.path.realpath(path)
+    if real in (os.path.realpath(os.path.expanduser("~")), os.path.abspath(os.sep),
+                os.path.splitdrive(real)[0] + os.sep):
+        print(f"❌ Refusing to clean {real}: that's your home folder or a drive root. "
+              "Point -o at your Clipr downloads folder.")
+        return 2
+    print(f"🧹 Folder: {real}")
     found = []
     for root, _dirs, names in os.walk(path):
         for name in names:
