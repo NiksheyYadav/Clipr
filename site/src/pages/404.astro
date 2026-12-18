@@ -1,0 +1,9 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { TOOLS } from '../data/tools';
+---
+<Layout title="Page not found" description="This page does not exist." noindex>
+  <h1>Page not found</h1>
+  <p>Try one of our tools:</p>
+  <div class="grid">{TOOLS.map((t) => <a class="card" href={`/${t.slug}/`}><h3>{t.name}</h3><p>{t.short}</p></a>)}</div>
+</Layout>

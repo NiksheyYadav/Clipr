@@ -1,0 +1,41 @@
+---
+import type { Tool } from '../data/tools';
+interface Props { tool: Tool }
+const { tool } = Astro.props;
+---
+<section class="tool" data-tool-app data-tool={tool.id} aria-label={tool.name}>
+  <p><span class="privacy-badge">🔒 Runs in your browser: your file is never uploaded</span></p>
+  <div class="drop" data-drop tabindex="0" role="button" aria-label="Choose a file or drop it here">
+    <strong data-drop-title>Choose a video or drop it here</strong>
+    <span data-drop-sub>Files stay on your device</span>
+    <input type="file" data-file accept={tool.accept} class="sr" />
+  </div>
+  <p class="msg warn hidden" data-warn role="status"></p>
+  <div data-controls class="hidden">
+    <div class="opts">
+      {tool.options.map((o) => (
+        <div>
+          <label for={`opt-${o.id}`}>{o.label}</label>
+          {o.type === 'select' ? (
+            <select id={`opt-${o.id}`} data-opt={o.id}>{o.choices!.map((c) => <option value={c.value} selected={c.value === o.default}>{c.label}</option>)}</select>
+          ) : (
+            <input id={`opt-${o.id}`} data-opt={o.id} type={o.type === 'number' ? 'number' : 'text'} value={o.default} inputmode={o.type === 'number' ? 'decimal' : 'text'} />
+          )}
+          {o.hint && <span class="hint">{o.hint}</span>}
+        </div>
+      ))}
+    </div>
+    <div class="row"><button class="btn" type="button" data-run>{tool.cta}</button><button class="btn secondary hidden" type="button" data-cancel>Cancel</button></div>
+  </div>
+  <div class="hidden" data-progress-box>
+    <p class="msg" data-status role="status" aria-live="polite"></p>
+    <progress data-bar max="1"></progress>
+  </div>
+  <p class="msg err hidden" data-error role="alert"></p>
+  <div class="result hidden" data-result>
+    <p class="msg ok" data-result-text></p>
+    <div data-preview></div>
+    <div class="row"><a class="btn" data-download href="#" download>Download</a><button class="btn secondary" type="button" data-again>Process another file</button></div>
+  </div>
+</section>
+<script>import '../scripts/tool-ui';</script>

@@ -1,4 +1,4 @@
 # Handoff
-Paused at the owner's request (usage limit). Resume by reading `.10x/specs/2026-12-17-video-tools-site-design.md`, section "Next steps".
-Owner already approved: direction A (in-browser tools), all 4 tools, Astro + Cloudflare Pages, and said "research yourself and build it".
-Do not deploy or use the owner's accounts; do not put the owner's email in the site; keep Clipr unlinked from the ad site.
+Site is built and tested (see `site/README.md`, `.10x/reviews/2026-12-18-site-qa-and-security.md`, ADR-002/003/004).
+Do NOT deploy or use the owner's Cloudflare/AdSense accounts without being asked; the contact email is a placeholder (`PUBLIC_CONTACT_EMAIL`), never use the owner's real email without permission.
+Next candidates: more tools (resize, audio trim), Hindi pages, Search Console + content plan, Lighthouse pass, Safari/Firefox e2e.

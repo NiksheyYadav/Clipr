@@ -1,0 +1,16 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { SITE } from '../config';
+---
+<Layout title={`Terms of Use: ${SITE.name}`} description={`Terms of use for ${SITE.name}.`}>
+  <h1>Terms of use</h1>
+  <p>By using {SITE.name} you agree to these terms.</p>
+  <h2>Your content</h2>
+  <p>You are responsible for the files you process. Only use files you own or have permission to use. Do not use this site to infringe anyone’s copyright or other rights.</p>
+  <h2>No warranty</h2>
+  <p>The tools are provided “as is”, without warranty of any kind. Conversions can fail or produce unexpected results, so keep your original files. We are not liable for any loss or damage arising from use of the site.</p>
+  <h2>Availability</h2>
+  <p>We may change or remove tools at any time. Features that rely on a third-party content delivery network may be unavailable if that network is.</p>
+  <h2>Contact</h2>
+  <p><a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a></p>
+</Layout>

@@ -1,4 +1,4 @@
-# Video tools site (ad-supported): design notes  [PAUSED: resume from "Next steps"]
+# Video tools site (ad-supported): design notes  [MVP BUILT 2026-12-18: see .10x/status.md]
 
 ## Decision log (owner-approved unless marked)
 - Original plan was a hosted "paste link, download" site with ads. Rejected by the team: ad networks (AdSense) disallow ads next to
@@ -18,7 +18,7 @@
 - Verified in this sandbox: Node v22.23.5, npm 10.9.9, npm registry reachable; astro 7.5.2, @ffmpeg/ffmpeg 0.12.15, @ffmpeg/core 0.12.10 (unpacked ~64 MB), vitest 5.1.2.
   Playwright Chromium is pre-installed (/opt/pw-browsers) for real end-to-end tests.
 - Context7 library id for docs: /ffmpegwasm/ffmpeg.wasm (not read yet).
-- **Cloudflare Pages per-file limit (believed 25 MiB) UNVERIFIED:** search result saved at
+- **Cloudflare Pages per-file limit 25 MiB: VERIFIED in the official docs (updated 2026-11-28); core wasm is 32,232,419 bytes (ADR-004). Originally:** search result saved at
   /root/.claude/projects/-home-user-Clipr/d2999d94-b6da-5f7f-a1e5-be3b0d4150a2/tool-results/mcp-Firecrawl-blob-1797509190170-q66q8w.json (may be gone; re-run the search).
   If true, ffmpeg-core.wasm (~30 MB) cannot be hosted on Pages: load it from a CDN (jsDelivr/unpkg), fetch it, verify a pinned SHA-384, then use a blob URL.
   Make the core base URL configurable (PUBLIC_FFMPEG_BASE) so tests can serve a local copy from node_modules.

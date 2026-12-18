@@ -1,0 +1,7 @@
+# Cloudflare Pages. No COOP/COEP on purpose: cross-origin isolation would break AdSense (see ADR-002).
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
