@@ -1,0 +1,39 @@
+---
+import '../styles/global.css';
+import { SITE } from '../config';
+import ConsentBanner from '../components/ConsentBanner.astro';
+interface Props { title: string; description: string; path?: string; jsonLd?: object[]; noindex?: boolean }
+const { title, description, path = Astro.url.pathname, jsonLd = [], noindex = false } = Astro.props;
+const canonical = new URL(path, SITE.url).href;
+const mode = import.meta.env.PUBLIC_CONSENT_MODE ?? 'google';
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex" />}
+    <meta property="og:type" content="website" /><meta property="og:title" content={title} /><meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} /><meta property="og:site_name" content={SITE.name} />
+    <meta name="twitter:card" content="summary" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%232257f5'/><path d='M12 9l12 7-12 7z' fill='white'/></svg>" />
+    {jsonLd.map((d) => <script type="application/ld+json" set:html={JSON.stringify(d)} />)}
+  </head>
+  <body data-adsense-client={SITE.adsenseClient} data-consent-mode={mode}>
+    <header class="site"><div class="wrap">
+      <a class="logo" href="/">{SITE.name}</a>
+      <nav class="top" aria-label="Main"><a href="/video-to-mp3/">Video to MP3</a><a href="/compress-video/">Compress</a><a href="/convert-video/">Convert</a><a href="/trim-video/">Trim</a><a href="/video-to-gif/">GIF</a><a href="/guides/">Guides</a></nav>
+    </div></header>
+    <main><div class="wrap"><slot /></div></main>
+    <footer class="site"><div class="wrap">
+      <a href="/about/">About</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/contact/">Contact</a><a href="/licenses/">Licenses</a>
+      {SITE.adsenseClient && mode === 'banner' && <a href="#" id="ad-choices">Ad choices</a>}
+      <p>© {SITE.year} {SITE.name}. Files are processed on your device and never uploaded.</p>
+    </div></footer>
+    <ConsentBanner />
+    <script>import '../scripts/ads';</script>
+  </body>
+</html>

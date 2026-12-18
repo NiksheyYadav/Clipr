@@ -1,4 +1,4 @@
 # Status
-- Phase: Verification complete (review + fixes). CI is green (6/6). Delivery: waiting for owner approval to publish 2.4.0.
-- Done: formats/codecs/audio, 79 tests, security review, ADR-001, CI workflow.
-- Open: verify YouTube + Windows on a real machine; remove the PyPI token that was pasted in chat; yank 2.0.0 on PyPI; publish 2.4.0.
+- Clipr 2.4.0 is published (PR #2 still open, CI green). Owner still has to: remove the PyPI token pasted in chat, yank 2.0.0, test YouTube on a normal connection.
+- **Video tools site (MVP built, in a draft PR; not deployed):** 5 tools + guides + legal pages in `site/`. Unit 33/33, real-browser e2e 30/30, production build verified, CDN hashes verified.
+- Waiting on the owner: brand + domain, real contact email, Cloudflare Pages deploy, AdSense application (see site/README.md launch checklist), lawyer check of the GPL notice.

@@ -1,0 +1,23 @@
+---
+import Layout from '../layouts/Layout.astro';
+import AdSlot from '../components/AdSlot.astro';
+import { SITE } from '../config';
+import { TOOLS } from '../data/tools';
+const jsonLd = [{ '@context': 'https://schema.org', '@type': 'WebSite', name: SITE.name, url: SITE.url, description: SITE.tagline }];
+---
+<Layout title={`${SITE.name}: Free Online Video & Audio Tools (Private, No Upload)`} description={SITE.tagline} jsonLd={jsonLd}>
+  <h1>Free video &amp; audio tools that run in your browser</h1>
+  <p class="lead">Convert, compress, trim and turn videos into MP3 or GIF. No sign-up, no watermark, and your files never leave your device.</p>
+  <div class="grid">
+    {TOOLS.map((t) => <a class="card" href={`/${t.slug}/`}><h3>{t.name}</h3><p>{t.short}</p></a>)}
+  </div>
+  <AdSlot />
+  <h2>Why use these tools?</h2>
+  <ul>
+    <li><strong>Private by design.</strong> Processing happens on your computer or phone using WebAssembly. Nothing is uploaded, so there is nothing to leak or delete later.</li>
+    <li><strong>No limits on how often you use it.</strong> No accounts, queues or daily caps. The only limit is your device’s memory.</li>
+    <li><strong>Real FFmpeg.</strong> The same engine professionals use, running in a browser tab.</li>
+  </ul>
+  <h2>Good to know</h2>
+  <p>The first conversion downloads the converter (about 32 MB) once; your browser keeps it for next time. Large files take longer on phones. These tools work on files you already have: please only process content you have the right to use. Read more in our <a href="/guides/">guides</a>.</p>
+</Layout>

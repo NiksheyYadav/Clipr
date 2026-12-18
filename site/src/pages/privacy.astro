@@ -1,0 +1,25 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { SITE } from '../config';
+const ads = Boolean(SITE.adsenseClient);
+---
+<Layout title={`Privacy Policy: ${SITE.name}`} description={`How ${SITE.name} handles your files and data.`}>
+  <h1>Privacy policy</h1>
+  <p><em>Last updated: {new Date().toISOString().slice(0, 10)}</em></p>
+  <h2>Your files</h2>
+  <p>Videos and audio you choose are processed inside your browser. They are <strong>not uploaded</strong> to our servers or anyone else’s, and are discarded when you close or reload the page.</p>
+  <h2>Information we collect</h2>
+  <p>We do not ask you to create an account and we do not collect personal information through the tools. Our hosting provider may keep standard server logs (such as IP address and page requested) for security and reliability.</p>
+  <h2>Converter download</h2>
+  <p>The first time you use a tool, your browser downloads the open-source converter (FFmpeg for WebAssembly) from a public content delivery network (jsDelivr). That network can see your IP address when serving the file, as with any website resource.</p>
+  <h2>Advertising and cookies</h2>
+  {ads ? (
+    <p>We show ads served by Google AdSense. Google and its partners may use cookies or similar technologies to show and measure ads, including personalised ads where allowed. You can manage your choices through the consent message shown on this site, and learn how Google uses data at <a href="https://policies.google.com/technologies/partner-sites" rel="noopener">policies.google.com/technologies/partner-sites</a>. You can opt out of personalised advertising at <a href="https://adssettings.google.com" rel="noopener">adssettings.google.com</a>.</p>
+  ) : (
+    <p>This site is supported by advertising. If ads are shown, they are served by third parties such as Google AdSense, which may use cookies to show and measure ads. You can manage your choices through the consent message shown on this site.</p>
+  )}
+  <h2>Children</h2>
+  <p>This site is not directed to children under 13.</p>
+  <h2>Contact</h2>
+  <p>Questions about privacy: <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a>.</p>
+</Layout>

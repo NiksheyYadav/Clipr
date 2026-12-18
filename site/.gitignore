@@ -1,0 +1,6 @@
+node_modules/
+dist/
+dist-e2e/
+.astro/
+public/ffmpeg-test/
+e2e/out/

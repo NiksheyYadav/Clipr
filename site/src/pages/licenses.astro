@@ -1,0 +1,21 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { SITE } from '../config';
+---
+<Layout title={`Open-source licenses: ${SITE.name}`} description="Open-source software used by this site and where to get its source code.">
+  <h1>Open-source licenses</h1>
+  <p>{SITE.name} is built on open-source software.</p>
+  <h2>FFmpeg (WebAssembly build)</h2>
+  <p>Conversions are done by <a href="https://ffmpeg.org" rel="noopener">FFmpeg</a>, compiled to WebAssembly by the <a href="https://github.com/ffmpegwasm/ffmpeg.wasm" rel="noopener">ffmpeg.wasm</a> project (package <code>@ffmpeg/core</code> 0.12.10, single-threaded build). This build is configured with <code>--enable-gpl</code> and is distributed under the <strong>GNU General Public License v2 or later</strong>. It includes these libraries, each under its own license:</p>
+  <ul>
+    <li>x264 and x265 (H.264 / H.265 encoders), GPL</li>
+    <li>libvpx (VP8 / VP9), BSD-style</li>
+    <li>LAME (MP3 encoder), LGPL</li>
+    <li>libvorbis and libopus, BSD-style</li>
+    <li>libwebp, freetype, fribidi, libass, zimg and zlib, permissive licenses</li>
+  </ul>
+  <p>The converter file is loaded unmodified from the public npm package and is not altered by this site. Its complete corresponding source code and build scripts are available at <a href="https://github.com/ffmpegwasm/ffmpeg.wasm" rel="noopener">github.com/ffmpegwasm/ffmpeg.wasm</a> and <a href="https://ffmpeg.org/download.html" rel="noopener">ffmpeg.org/download.html</a>. Copies of the licenses are at <a href="https://www.gnu.org/licenses/old-licenses/gpl-2.0.html" rel="noopener">gnu.org</a>.</p>
+  <h2>Other software</h2>
+  <p><code>@ffmpeg/ffmpeg</code> and <code>@ffmpeg/util</code> (MIT) provide the JavaScript interface. The site is built with <a href="https://astro.build" rel="noopener">Astro</a> (MIT).</p>
+  <p>FFmpeg is a trademark of Fabrice Bellard. This site is not affiliated with the FFmpeg project.</p>
+</Layout>
