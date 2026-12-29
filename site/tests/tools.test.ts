@@ -49,7 +49,7 @@ describe('convert', () => {
   it('mkv/mov copy streams first and fall back to a re-encode', () => {
     for (const f of ['mkv', 'mov'] as const) {
       const j = convertJob('a.avi', { format: f });
-      expect(j.args).toContain('copy'); expect(j.fallbackArgs).toContain('libx264');
+      expect(j.args).toContain('copy'); expect(j.fallbacks?.[0].args).toContain('libx264');
     }
   });
   it('mp4 re-encodes, webm uses VP8+Vorbis, avi uses mpeg4+mp3', () => {

@@ -72,10 +72,11 @@ export async function runJob(file: File, job: Job, cb: { onStatus?: (m: string, 
     await ff.writeFile(job.inputName, await fetchFile(file));
     cb.onStatus?.('Working… this can take a while for long videos. Keep this tab open.');
     let code = await ff.exec(['-y', ...job.args]);
-    if (code !== 0 && job.fallbackArgs) {
+    for (const fb of job.fallbacks ?? []) {
+      if (code === 0) break;
       await remove(job.outputName);
       cb.onStatus?.('Converting with a different method…');
-      code = await ff.exec(['-y', ...job.fallbackArgs]);
+      code = await ff.exec(['-y', ...fb.args]);
     }
     if (code !== 0) throw new Error('This file could not be processed. It may be damaged or use an unsupported format.');
     const data = (await ff.readFile(job.outputName)) as Uint8Array;

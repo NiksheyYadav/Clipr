@@ -3,3 +3,7 @@
 - **Clipune site (not deployed):** 7 tools, 14 guides, brand + contact set, analytics option, noindex test mode. Unit 37/37, e2e 47/47, CI green on the PR (including a CI fix: the launch check rejects example.* placeholders, so CI now builds with the real defaults).
 - Owner decisions received 2026-12-29: brand Clipune, contact hello@nikshey.xyz, merge #2 then #4, analytics yes, guides, resize + audio tools. Owner deploys on Cloudflare Pages (pages.dev first, then clipune.com).
 - Waiting on the owner: buy domain, Cloudflare deploy + env vars, expand/review guides, AdSense application after 2-4 weeks of indexing, lawyer check of the GPL notice.
+
+## Update 2026-12-29 (late)
+- PR #5 merged; GitHub Pages build/deploy green on main.
+- Next-tools work (IndexNow, MOV/MKV to MP4 pages, compress to target size, affiliate prep) is **paused part-way** on branch `claude/site-tools-indexnow-17985586816027`: design (ADR-006) and the core builders in `tools.ts` exist, but nothing is wired into the UI, nothing new is tested, and none of it is on main. See handoff.md for the ordered list.
