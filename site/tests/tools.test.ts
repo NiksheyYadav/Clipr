@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { audioJob, buildJob, compressJob, convertJob, gifJob, inputNameFor, outputFileName, parseTime, ToolError, trimJob } from '../src/lib/tools';
+import { audioJob, buildJob, compressJob, resizeJob, convertJob, gifJob, inputNameFor, outputFileName, parseTime, ToolError, trimJob } from '../src/lib/tools';
 
 describe('names', () => {
   it('uses a safe virtual input name', () => {
@@ -87,6 +87,20 @@ describe('gif', () => {
   });
 });
 
+describe('resize', () => {
+  it('fits inside the box, keeps even sizes, and never enlarges by default', () => {
+    const a = resizeJob('a.mp4', { size: '720', upscale: false }).args;
+    expect(a).toContain("scale='min(1280,iw)':'min(720,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2");
+    expect(a).toEqual(expect.arrayContaining(['libx264', 'yuv420p', '+faststart']));
+  });
+  it('can enlarge when asked', () => expect(resizeJob('a.mp4', { size: '1080', upscale: true }).args).toContain('scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2'));
+  it('has vertical and square presets for social video', () => {
+    expect(resizeJob('a.mp4', { size: 'vertical-1080', upscale: false }).args.join(' ')).toContain('min(1080,iw)');
+    expect(resizeJob('a.mp4', { size: 'square-1080', upscale: false }).args.join(' ')).toContain('min(1080,ih)');
+  });
+  it('rejects unknown sizes', () => expect(() => resizeJob('a.mp4', { size: '99', upscale: false })).toThrow(ToolError));
+});
+
 describe('buildJob dispatch', () => {
   it('routes each tool', () => {
     expect(buildJob('video-to-mp3', 'a.mp4', { format: 'mp3', kbps: '128' }).outputName).toBe('output.mp3');
@@ -94,6 +108,8 @@ describe('buildJob dispatch', () => {
     expect(buildJob('convert-video', 'a.mp4', { format: 'mkv' }).outputName).toBe('output.mkv');
     expect(buildJob('trim-video', 'a.mp4', { start: '0', end: '2', precise: 'fast' }).outputName).toBe('output.mp4');
     expect(buildJob('video-to-gif', 'a.mp4', { start: '0', seconds: '3', width: '320', fps: '10' }).outputName).toBe('output.gif');
+    expect(buildJob('resize-video', 'a.mp4', { size: '480', upscale: 'no' }).outputName).toBe('output.mp4');
+    expect(buildJob('audio-converter', 'song.wav', { format: 'flac', kbps: '192' }).args).toEqual(['-i', 'input.wav', '-vn', '-c:a', 'flac', 'output.flac']);
     expect(() => buildJob('nope' as never, 'a.mp4', {})).toThrow(ToolError);
   });
 });

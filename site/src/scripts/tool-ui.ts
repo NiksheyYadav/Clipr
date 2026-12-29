@@ -8,7 +8,7 @@ if (root) init(root);
 function init(root: HTMLElement) {
   const q = <T extends HTMLElement>(s: string) => root.querySelector<T>(`[${s}]`)!;
   const tool = root.dataset.tool as ToolId;
-  const SUFFIX: Record<ToolId, string> = { 'video-to-mp3': '', 'compress-video': '-compressed', 'convert-video': '', 'trim-video': '-trimmed', 'video-to-gif': '' };
+  const SUFFIX: Record<ToolId, string> = { 'video-to-mp3': '', 'compress-video': '-compressed', 'convert-video': '', 'trim-video': '-trimmed', 'video-to-gif': '', 'resize-video': '-resized', 'audio-converter': '' };
   const drop = q('data-drop'), input = q<HTMLInputElement>('data-file'), controls = q('data-controls'), warn = q('data-warn');
   const runBtn = q<HTMLButtonElement>('data-run'), cancelBtn = q('data-cancel'), box = q('data-progress-box');
   const status = q('data-status'), bar = q<HTMLProgressElement>('data-bar'), error = q('data-error'), result = q('data-result');
@@ -94,5 +94,5 @@ function init(root: HTMLElement) {
   input.addEventListener('change', () => onFile(input.files?.[0]));
   runBtn.addEventListener('click', run);
   cancelBtn.addEventListener('click', () => { cancelJob(); status.textContent = 'Cancelled.'; });
-  q('data-again').addEventListener('click', () => { show(result, false); clearUrl(); file = null; input.value = ''; show(controls, false); q('data-drop-title').textContent = 'Choose a video or drop it here'; q('data-drop-sub').textContent = 'Files stay on your device'; });
+  q('data-again').addEventListener('click', () => { show(result, false); clearUrl(); file = null; input.value = ''; show(controls, false); q('data-drop-title').textContent = drop.dataset.defaultTitle ?? 'Choose a file or drop it here'; q('data-drop-sub').textContent = 'Files stay on your device'; });
 }

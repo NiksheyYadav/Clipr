@@ -1,12 +1,18 @@
-// Everything the owner must set before launch lives here or in environment variables (see site/README.md).
+// Site settings. Defaults: site.config.json. Overrides and secrets-free options: environment variables (see site/README.md).
+import base from '../site.config.json';
+
 export const SITE = {
-  name: import.meta.env.PUBLIC_SITE_NAME ?? 'FreeVideoKit',
-  url: import.meta.env.PUBLIC_SITE_URL ?? 'https://example.com',
+  // Defaults live in site.config.json (also read by scripts/check-launch.mjs); environment variables override them.
+  name: import.meta.env.PUBLIC_SITE_NAME ?? base.name,
+  url: import.meta.env.PUBLIC_SITE_URL ?? base.url,
+  contactEmail: import.meta.env.PUBLIC_CONTACT_EMAIL ?? base.contactEmail,
   tagline: 'Free online video & audio tools that run in your browser. Your files never leave your device.',
-  // PLACEHOLDER: set PUBLIC_CONTACT_EMAIL. Do not ship with this value.
-  contactEmail: import.meta.env.PUBLIC_CONTACT_EMAIL ?? 'contact@example.com',
   // AdSense publisher id, like "ca-pub-1234567890123456". Ads stay off while this is empty.
   adsenseClient: import.meta.env.PUBLIC_ADSENSE_CLIENT ?? '',
+  // Cloudflare Web Analytics site token. The analytics script is only added while this is set.
+  cfAnalyticsToken: import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN ?? '',
+  // Set PUBLIC_NOINDEX=1 on test deployments (for example *.pages.dev) so search engines ignore them.
+  noindex: import.meta.env.PUBLIC_NOINDEX === '1',
   year: new Date().getFullYear(),
 };
 

@@ -1,2 +1,3 @@
 # SRE: video-tools-site
-Static hosting: no servers to run. The dependency to watch is jsDelivr (ffmpeg core): add an uptime check on the core URL; fall back by setting PUBLIC_FFMPEG_BASE to a self-hosted R2/other URL. Optional cookieless analytics via Cloudflare Web Analytics.
+Static hosting, nothing to run. Watch: jsDelivr (ffmpeg core): add an uptime check; fallback by setting PUBLIC_FFMPEG_BASE to a self-hosted URL (the hash stays pinned). Cloudflare Web Analytics gives visits and page speed (data kept ~6 months, beacon blockable by ad-blockers).
+Alert-worthy: converter load failures (hash mismatch message), a sudden drop in indexed pages (Search Console), AdSense policy emails.

@@ -8,7 +8,7 @@ const jsonLd = [{ '@context': 'https://schema.org', '@type': 'WebSite', name: SI
 <Layout title={`${SITE.name}: Free Online Video & Audio Tools (Private, No Upload)`} description={SITE.tagline} jsonLd={jsonLd}>
   <h1>Free video &amp; audio tools that run in your browser</h1>
   <p class="lead">Convert, compress, trim and turn videos into MP3 or GIF. No sign-up, no watermark, and your files never leave your device.</p>
-  <div class="grid">
+  <div class="grid" id="tools">
     {TOOLS.map((t) => <a class="card" href={`/${t.slug}/`}><h3>{t.name}</h3><p>{t.short}</p></a>)}
   </div>
   <AdSlot />

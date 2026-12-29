@@ -1,4 +1,5 @@
-# Status
-- Clipr 2.4.0 is published (PR #2 still open, CI green). Owner still has to: remove the PyPI token pasted in chat, yank 2.0.0, test YouTube on a normal connection.
-- **Video tools site (MVP built, in a draft PR; not deployed):** 5 tools + guides + legal pages in `site/`. Unit 33/33, real-browser e2e 30/30, production build verified, CDN hashes verified.
-- Waiting on the owner: brand + domain, real contact email, Cloudflare Pages deploy, AdSense application (see site/README.md launch checklist), lawyer check of the GPL notice.
+# Status (2026-12-29)
+- Clipr 2.4.0 is published on PyPI. Owner still has to: revoke the PyPI token pasted in chat, yank 2.0.0, test YouTube on a normal connection.
+- **Clipune site (not deployed):** 7 tools, 14 guides, brand + contact set, analytics option, noindex test mode. Unit 37/37, e2e 47/47, CI green on the PR.
+- Owner decisions received 2026-12-29: brand Clipune, contact hello@nikshey.xyz, merge #2 then #4, analytics yes, guides, resize + audio tools. Owner deploys on Cloudflare Pages (pages.dev first, then clipune.com).
+- Waiting on the owner: buy domain, Cloudflare deploy + env vars, expand/review guides, AdSense application after 2-4 weeks of indexing, lawyer check of the GPL notice.

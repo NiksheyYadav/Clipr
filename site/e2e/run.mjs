@@ -27,6 +27,9 @@ const input = join(out, 'My test clip (1).mp4');
 execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=duration=3:size=640x480:rate=25', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=3',
   '-c:v', 'libx264', '-g', '25', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', input]);
 
+const inputAudio = join(out, 'My song (1).mp3');
+execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=330:duration=3', '-c:a', 'libmp3lame', '-b:a', '128k', inputAudio]);
+
 // 3) static server
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.txt': 'text/plain', '.xml': 'application/xml' };
 const server = createServer((req, res) => {
@@ -49,12 +52,12 @@ async function newPage(slug) {
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text()); });
-  await page.goto(`${base}/${slug}/`);
+  await page.goto(slug ? `${base}/${slug}/` : `${base}/`);
   return page;
 }
 /** Runs one tool; returns {file, name} of the downloaded result or {error}. */
-async function runTool(page, opts, label) {
-  await page.setInputFiles('[data-file]', input);
+async function runTool(page, opts, label, src = input) {
+  await page.setInputFiles('[data-file]', src);
   await page.waitForSelector('[data-controls]:not(.hidden)');
   for (const [id, v] of Object.entries(opts)) {
     const el = await page.$(`[data-opt="${id}"]`);
@@ -123,6 +126,49 @@ try {
   res = await runTool(page, { start: '0', seconds: '2', width: '320', fps: '8' }, 'gif');
   if (res.error) check('gif', false, res.error); else { const p = probe(res.file); check('gif: GIF, 320 wide, ~2 s', stream(p, 'video')?.codec_name === 'gif' && stream(p, 'video')?.width === 320 && Math.abs(+p.format.duration - 2) < 0.4, `${stream(p, 'video')?.width}px ${(+p.format.duration).toFixed(2)}s`); }
   check('gif: no page errors', page.errors.length === 0, page.errors.join(' | ')); await page.close();
+
+
+  // ---- resize
+  page = await newPage('resize-video');
+  res = await runTool(page, { size: '360', upscale: 'no' }, 'resize-360');
+  if (res.error) check('resize 360', false, res.error); else { const v = stream(probe(res.file), 'video');
+    check('resize: fits inside 640x360 keeping the shape (480x360)', v?.width === 480 && v?.height === 360, `${v?.width}x${v?.height}`);
+    check('resize: download name has -resized', /-resized\.mp4$/.test(res.name), res.name); }
+  res = await runTool(page, { size: 'vertical-1080', upscale: 'no' }, 'resize-vertical');
+  if (res.error) check('resize vertical', false, res.error); else { const v = stream(probe(res.file), 'video');
+    check('resize: a small video is not enlarged into a vertical box (stays 640x480)', v?.width === 640 && v?.height === 480, `${v?.width}x${v?.height}`); }
+  res = await runTool(page, { size: '720', upscale: 'yes' }, 'resize-up');
+  if (res.error) check('resize upscale', false, res.error); else { const v = stream(probe(res.file), 'video');
+    check('resize: enlarging on request fits 1280x720 (960x720)', v?.width === 960 && v?.height === 720, `${v?.width}x${v?.height}`); }
+  check('resize: no page errors', page.errors.length === 0, page.errors.join(' | ')); await page.close();
+
+  // ---- audio converter (audio file in)
+  page = await newPage('audio-converter');
+  check('audio converter: drop box asks for an audio file', /audio file/.test(await page.textContent('[data-drop-title]')));
+  for (const [fmt, codec] of [['wav', 'pcm_s16le'], ['flac', 'flac'], ['ogg', 'vorbis'], ['m4a', 'aac'], ['mp3', 'mp3']]) {
+    res = await runTool(page, { format: fmt, kbps: '192' }, `audioconv-${fmt}`, inputAudio);
+    if (res.error) { check(`audio converter ${fmt}`, false, res.error); continue; }
+    const p = probe(res.file);
+    check(`audio converter -> ${fmt}: ${codec}, ~3 s, safe name`, stream(p, 'audio')?.codec_name === codec && Math.abs(+p.format.duration - 3) < 0.4 && res.name === `My song _1_.${fmt}`, `${stream(p, 'audio')?.codec_name} ${(+p.format.duration).toFixed(2)}s ${res.name}`);
+  }
+  // privacy claim made in our guide: once the converter is loaded the tool needs no network
+  await page.context().setOffline(true);
+  res = await runTool(page, { format: 'flac', kbps: '192' }, 'offline', inputAudio);
+  await page.context().setOffline(false);
+  check('privacy claim: works with the network switched off after the converter has loaded', !res.error && !!res.file, res.error || '');
+  check('audio converter: no page errors', page.errors.length === 0, page.errors.join(' | ')); await page.close();
+
+  // ---- brand, contact and defaults in the built pages
+  page = await newPage('');
+  const home = await page.content();
+  check('home: brand is Clipune, no analytics script, indexable', /Clipune/.test(await page.title()) && !/cloudflareinsights/.test(home) && !/name="robots" content="noindex"/.test(home) && !/FreeVideoKit/.test(home));
+  await page.goto(`${base}/contact/`);
+  check('contact page shows hello@nikshey.xyz', /hello@nikshey\.xyz/.test(await page.content()));
+  await page.goto(`${base}/privacy/`);
+  check('privacy page: no analytics section while analytics is off', !/Cloudflare Web Analytics/.test(await page.content()));
+  await page.goto(`${base}/robots.txt`);
+  check('robots.txt allows crawling and lists the sitemap', /Allow: \//.test(await page.textContent('body')) && /sitemap-index\.xml/.test(await page.textContent('body')));
+  await page.close();
 
   // ---- cancel + integrity
   page = await newPage('compress-video');

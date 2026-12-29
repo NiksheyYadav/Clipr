@@ -12,6 +12,12 @@ const ads = Boolean(SITE.adsenseClient);
   <p>We do not ask you to create an account and we do not collect personal information through the tools. Our hosting provider may keep standard server logs (such as IP address and page requested) for security and reliability.</p>
   <h2>Converter download</h2>
   <p>The first time you use a tool, your browser downloads the open-source converter (FFmpeg for WebAssembly) from a public content delivery network (jsDelivr). That network can see your IP address when serving the file, as with any website resource.</p>
+  {SITE.cfAnalyticsToken && (
+    <>
+      <h2>Analytics</h2>
+      <p>We use Cloudflare Web Analytics to count visits and measure page speed. Its script reports the pages visited, where visitors came from (referrer), approximate country, browser and device type, and load timings. According to Cloudflare’s documentation it does not log query strings, to avoid collecting potentially sensitive data. We do not use this data to identify individual visitors and it never includes your files. See <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener">Cloudflare’s privacy policy</a> for details.</p>
+    </>
+  )}
   <h2>Advertising and cookies</h2>
   {ads ? (
     <p>We show ads served by Google AdSense. Google and its partners may use cookies or similar technologies to show and measure ads, including personalised ads where allowed. You can manage your choices through the consent message shown on this site, and learn how Google uses data at <a href="https://policies.google.com/technologies/partner-sites" rel="noopener">policies.google.com/technologies/partner-sites</a>. You can opt out of personalised advertising at <a href="https://adssettings.google.com" rel="noopener">adssettings.google.com</a>.</p>

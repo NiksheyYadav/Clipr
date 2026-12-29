@@ -2,6 +2,7 @@
 import '../styles/global.css';
 import { SITE } from '../config';
 import ConsentBanner from '../components/ConsentBanner.astro';
+import { TOOLS } from '../data/tools';
 interface Props { title: string; description: string; path?: string; jsonLd?: object[]; noindex?: boolean }
 const { title, description, path = Astro.url.pathname, jsonLd = [], noindex = false } = Astro.props;
 const canonical = new URL(path, SITE.url).href;
@@ -15,7 +16,7 @@ const mode = import.meta.env.PUBLIC_CONSENT_MODE ?? 'google';
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
-    {noindex && <meta name="robots" content="noindex" />}
+    {(noindex || SITE.noindex) && <meta name="robots" content="noindex" />}
     <meta property="og:type" content="website" /><meta property="og:title" content={title} /><meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} /><meta property="og:site_name" content={SITE.name} />
     <meta name="twitter:card" content="summary" />
@@ -25,15 +26,17 @@ const mode = import.meta.env.PUBLIC_CONSENT_MODE ?? 'google';
   <body data-adsense-client={SITE.adsenseClient} data-consent-mode={mode}>
     <header class="site"><div class="wrap">
       <a class="logo" href="/">{SITE.name}</a>
-      <nav class="top" aria-label="Main"><a href="/video-to-mp3/">Video to MP3</a><a href="/compress-video/">Compress</a><a href="/convert-video/">Convert</a><a href="/trim-video/">Trim</a><a href="/video-to-gif/">GIF</a><a href="/guides/">Guides</a></nav>
+      <nav class="top" aria-label="Main"><a href="/#tools">All tools</a><a href="/video-to-mp3/">Video to MP3</a><a href="/compress-video/">Compress</a><a href="/convert-video/">Convert</a><a href="/guides/">Guides</a></nav>
     </div></header>
     <main><div class="wrap"><slot /></div></main>
     <footer class="site"><div class="wrap">
+      <p class="foot-tools">{TOOLS.map((t) => <a href={`/${t.slug}/`}>{t.name}</a>)}</p>
       <a href="/about/">About</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/contact/">Contact</a><a href="/licenses/">Licenses</a>
       {SITE.adsenseClient && mode === 'banner' && <a href="#" id="ad-choices">Ad choices</a>}
       <p>© {SITE.year} {SITE.name}. Files are processed on your device and never uploaded.</p>
     </div></footer>
     <ConsentBanner />
+    {SITE.cfAnalyticsToken && !SITE.noindex && <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={JSON.stringify({ token: SITE.cfAnalyticsToken })} is:inline></script>}
     <script>import '../scripts/ads';</script>
   </body>
 </html>

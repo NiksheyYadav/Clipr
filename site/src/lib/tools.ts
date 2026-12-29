@@ -2,7 +2,7 @@
  * Pure builders that turn a tool + options into ffmpeg arguments.
  * No DOM, no ffmpeg import: everything here is unit-tested.
  */
-export type ToolId = 'video-to-mp3' | 'compress-video' | 'convert-video' | 'trim-video' | 'video-to-gif';
+export type ToolId = 'video-to-mp3' | 'compress-video' | 'convert-video' | 'trim-video' | 'video-to-gif' | 'resize-video' | 'audio-converter';
 
 export interface Job {
   inputName: string;
@@ -125,6 +125,26 @@ export function gifJob(file: string, o: { start: string; seconds: number; width:
     args: ['-ss', sec(s), '-t', sec(o.seconds), '-i', inputName, '-vf', vf, '-loop', '0', 'output.gif'] };
 }
 
+/** Fit-inside boxes (aspect ratio is kept). Vertical/square are the common social-media shapes. */
+export const RESIZE_PRESETS: Record<string, { w: number; h: number }> = {
+  '2160': { w: 3840, h: 2160 }, '1080': { w: 1920, h: 1080 }, '720': { w: 1280, h: 720 }, '480': { w: 854, h: 480 }, '360': { w: 640, h: 360 },
+  'vertical-1080': { w: 1080, h: 1920 }, 'square-1080': { w: 1080, h: 1080 },
+};
+
+export function resizeJob(file: string, o: { size: string; upscale: boolean }): Job {
+  const inputName = inputNameFor(file);
+  const box = RESIZE_PRESETS[o.size];
+  if (!box) throw new ToolError('Unknown size');
+  // `decrease` fits the video inside the box without cropping or stretching; force_divisible_by keeps H.264-friendly even sizes.
+  // Without upscaling, the box is first capped to the source size so small videos are left alone.
+  const vf = o.upscale
+    ? `scale=${box.w}:${box.h}:force_original_aspect_ratio=decrease:force_divisible_by=2`
+    : `scale='min(${box.w},iw)':'min(${box.h},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2`;
+  return { inputName, outputName: 'output.mp4', mime: MIME.mp4,
+    args: ['-i', inputName, '-vf', vf, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', 'output.mp4'] };
+}
+
 export function buildJob(tool: ToolId, fileName: string, v: Record<string, string>): Job {
   switch (tool) {
     case 'video-to-mp3': return audioJob(fileName, { format: v.format as AudioFormat, kbps: Number(v.kbps) });
@@ -132,6 +152,8 @@ export function buildJob(tool: ToolId, fileName: string, v: Record<string, strin
     case 'convert-video': return convertJob(fileName, { format: v.format as VideoFormat });
     case 'trim-video': return trimJob(fileName, { start: v.start, end: v.end, precise: v.precise === 'precise' });
     case 'video-to-gif': return gifJob(fileName, { start: v.start, seconds: Number(v.seconds), width: Number(v.width), fps: Number(v.fps) });
+    case 'resize-video': return resizeJob(fileName, { size: v.size, upscale: v.upscale === 'yes' });
+    case 'audio-converter': return audioJob(fileName, { format: v.format as AudioFormat, kbps: Number(v.kbps) });
     default: throw new ToolError('Unknown tool');
   }
 }
