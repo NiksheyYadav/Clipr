@@ -22,11 +22,8 @@ jobs:
           cache-dependency-path: site/package-lock.json
       - run: npm ci
       - run: npm test
-      - name: Production build (launch check must pass with real-looking values)
+      - name: Production build (the launch check runs against the real values in site.config.json)
         run: npm run build:prod
-        env:
-          PUBLIC_SITE_URL: https://tools.example.org
-          PUBLIC_CONTACT_EMAIL: hello@tools.example.org
       - name: Install ffmpeg (test video + ffprobe) and Chromium
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg
