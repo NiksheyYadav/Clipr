@@ -1,6 +1,8 @@
 """
 Input validation utilities for YTSave
 """
+from __future__ import annotations
+
 import re
 import os
 

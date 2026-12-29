@@ -13,8 +13,10 @@ import yt_dlp
 from yt_dlp.utils import DownloadError
 
 from clipr import cli as _cli
+from clipr import formats as _formats
 from clipr.fallback import candidate_urls
 from config import DOWNLOAD_DIR
+from utils.validators import is_public_url
 
 
 @dataclass
@@ -63,7 +65,7 @@ class UniversalDownloader:
         except DownloadError as exc:
             if "Unsupported URL" not in str(exc):
                 raise
-        for cand in candidate_urls(url):
+        for cand in candidate_urls(url, url_ok=is_public_url):
             try:
                 with yt_dlp.YoutubeDL({**opts, "http_headers": {"Referer": url}}) as ydl:
                     return ydl.extract_info(cand, download=False), cand
@@ -96,18 +98,24 @@ class UniversalDownloader:
 
     # ---------- download ----------
     def download_video(self, url: str, quality: str = None, audio_only: bool = False,
-                       download_id: str = "") -> str:
+                       download_id: str = "", fmt: str = None, codec: str = None) -> str:
         url = _cli.normalize_url(url)
         try:
             height = _cli.parse_quality(quality) if quality and quality != "best" else None
         except Exception:
             height = None
 
+        try:
+            fmt = _formats.parse_format(fmt) if fmt else None
+            codec = _formats.parse_codec(codec) if codec else None
+        except Exception as exc:
+            raise ValueError(str(exc)) from None
         saved = []
         runtimes = _cli.detect_js_runtimes()
         opts = _cli.build_options(self.output_dir, height, audio_only, False, None,
                                   shutil.which("ffmpeg") is not None,
-                                  self._hook(download_id), saved, runtimes)
+                                  self._hook(download_id), saved, runtimes,
+                                  fmt=fmt, codec=codec)
         self._update(download_id, "pending", 0, "Starting download...")
         try:
             with yt_dlp.YoutubeDL(opts) as ydl:
@@ -115,7 +123,7 @@ class UniversalDownloader:
         except DownloadError as exc:
             if "Unsupported URL" not in str(exc):
                 raise
-            for cand in candidate_urls(url):
+            for cand in candidate_urls(url, url_ok=is_public_url):
                 try:
                     with yt_dlp.YoutubeDL({**opts, "http_headers": {"Referer": url}}) as ydl:
                         ydl.download([cand])

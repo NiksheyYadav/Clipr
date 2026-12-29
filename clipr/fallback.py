@@ -8,6 +8,7 @@ pages that only reveal the video after a browser challenge need a real browser.
 """
 import html
 import re
+import urllib.error
 import urllib.request
 from urllib.parse import urljoin, urlparse
 
@@ -45,11 +46,28 @@ def extract_media_urls(page_html, base_url):
     return found
 
 
-def candidate_urls(page_url, limit=3, timeout=20):
-    """Download the page (size-capped) and return up to `limit` candidate media URLs."""
+class _GuardedRedirects(urllib.request.HTTPRedirectHandler):
+    """Refuse redirects to URLs the caller doesn't allow (SSRF guard for public servers)."""
+
+    def __init__(self, url_ok):
+        self._url_ok = url_ok
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if self._url_ok and not self._url_ok(newurl):
+            raise urllib.error.URLError(f"redirect to a disallowed address: {newurl}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def candidate_urls(page_url, limit=3, timeout=20, url_ok=None):
+    """Download the page (size-capped) and return up to `limit` candidate media URLs.
+
+    url_ok: optional callable(url) -> bool. Servers pass an "is this a public address" check so that
+    neither redirects nor links found inside a page can point us at internal addresses.
+    """
     req = urllib.request.Request(page_url, headers={"User-Agent": USER_AGENT})
+    opener = urllib.request.build_opener(_GuardedRedirects(url_ok))
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with opener.open(req, timeout=timeout) as resp:
             ctype = resp.headers.get("Content-Type", "")
             if "html" not in ctype and "xml" not in ctype and "json" not in ctype and "text" not in ctype:
                 return []
@@ -57,4 +75,7 @@ def candidate_urls(page_url, limit=3, timeout=20):
             base = resp.geturl()
     except Exception:
         return []
-    return extract_media_urls(body, base)[:limit]
+    found = extract_media_urls(body, base)
+    if url_ok:
+        found = [u for u in found if url_ok(u)]
+    return found[:limit]

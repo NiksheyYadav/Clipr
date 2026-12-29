@@ -2,6 +2,31 @@
 
 All notable changes to Clipr will be documented in this file.
 
+## [2.4.0] - 2026-12-12 - Formats, codecs and audio
+
+### Added
+- `-f/--format`: video containers mp4, mkv, webm, mov, avi, flv (streams are copied, no re-encode) and audio formats
+  mp3, m4a, aac, opus, vorbis/ogg, flac, wav. `clipr audio URL -f flac` works too.
+- `-c/--codec`: prefer h264, h265/hevc, vp9, vp8 or av1.
+- `--audio-quality`: 0-10 (0 best) or a bitrate such as 192k / 320k.
+- `--recode`: re-encode into the chosen container when copying isn't possible (slow).
+- `-s/--select`: any yt-dlp format selector. `clipr formats` lists supported formats; `clipr formats URL` lists a link's streams.
+- Web API `/api/download` accepts optional `format` and `codec`.
+- Clear message (and cleanup of the half-written file) when a container can't hold the streams.
+
+### Security & reliability (from the pre-release review)
+- Web: listens on 127.0.0.1 unless `HOST`/`PORT` is set; no CORS unless `CLIPR_CORS_ORIGINS`; page-scan fallback can no longer be
+  pointed at internal addresses (links and redirects are checked).
+- `clipr clean` only removes `.part`/`.ytdl` leftovers and refuses to run in your home folder or a drive root.
+- Windows: `clipr update` launches pip without shell quoting; clipboard is read as UTF-8; shorter file-name templates
+  (260-character path limit); output no longer crashes on consoles that can't print emoji.
+- Python 3.9: fixed a `str | None` annotation that broke the web helpers.
+- CI: tests run on Linux and Windows with Python 3.9, 3.12, 3.13.
+
+### Notes
+- ALAC is not offered: yt-dlp does not really produce it.
+- Bare-number bitrates are used internally because yt-dlp silently ignores values like "320K".
+
 ## [2.3.0] - 2026-12-12
 
 ### Added
