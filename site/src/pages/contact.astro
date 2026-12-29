@@ -1,0 +1,9 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { SITE } from '../config';
+---
+<Layout title={`Contact ${SITE.name}`} description={`Contact the ${SITE.name} team.`}>
+  <h1>Contact</h1>
+  <p>Questions, bug reports or ideas for new tools? Email us at <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a>.</p>
+  <p>When reporting a problem, please include your browser, your device, the tool you used and the file type (not the file itself).</p>
+</Layout>

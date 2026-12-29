@@ -1,0 +1,12 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import AdSlot from '../../components/AdSlot.astro';
+import { GUIDES } from '../../data/guides';
+export function getStaticPaths() { return GUIDES.map((guide) => ({ params: { slug: guide.slug }, props: { guide } })); }
+const { guide } = Astro.props;
+---
+<Layout title={guide.title} description={guide.description}>
+  <h1>{guide.title}</h1>
+  <article set:html={guide.body} />
+  <AdSlot />
+</Layout>

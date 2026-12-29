@@ -1,0 +1,12 @@
+---
+import { SITE } from '../config';
+const banner = Boolean(SITE.adsenseClient) && (import.meta.env.PUBLIC_CONSENT_MODE ?? 'google') === 'banner';
+---
+{banner && (
+  <div class="consent hidden" id="consent" role="dialog" aria-label="Ad choices">
+    <div class="wrap">
+      <p>We show ads to keep these tools free. Ads may use cookies. Allow personalised ads? You can change this any time from “Ad choices” in the footer. See our <a href="/privacy/">privacy policy</a>.</p>
+      <div class="row"><button class="btn" id="consent-yes" type="button">Allow ads</button><button class="btn secondary" id="consent-no" type="button">No thanks</button></div>
+    </div>
+  </div>
+)}

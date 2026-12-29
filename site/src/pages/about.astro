@@ -1,0 +1,10 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { SITE } from '../config';
+---
+<Layout title={`About ${SITE.name}`} description={`About ${SITE.name}: free, private video and audio tools that run in your browser.`}>
+  <h1>About {SITE.name}</h1>
+  <p>{SITE.name} is a small set of free video and audio tools. They are built on FFmpeg compiled to WebAssembly, which lets your browser do the work itself. That means your files are never uploaded, we do not need accounts, and there are no watermarks or daily limits.</p>
+  <p>The site is supported by advertising. We keep ads away from buttons and results so they do not get in your way.</p>
+  <p>Found a bug or have an idea? <a href="/contact/">Tell us</a>.</p>
+</Layout>

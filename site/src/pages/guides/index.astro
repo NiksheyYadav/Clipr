@@ -1,0 +1,8 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { GUIDES } from '../../data/guides';
+---
+<Layout title="Video guides and tips" description="Plain-language guides on video formats, compression and conversion.">
+  <h1>Guides</h1>
+  <div class="grid">{GUIDES.map((g) => <a class="card" href={`/guides/${g.slug}/`}><h3>{g.title}</h3><p>{g.description}</p></a>)}</div>
+</Layout>
