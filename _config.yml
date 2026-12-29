@@ -1,0 +1,5 @@
+# GitHub Pages (Jekyll) publishes this repo's README and docs. The Astro site in site/ is a separate app
+# (deployed on Cloudflare Pages); its .astro files start with "---", which Jekyll would try to read as YAML front matter and fail.
+theme: jekyll-theme-primer   # the theme GitHub Pages was already using by default
+exclude:
+  - site
