@@ -208,9 +208,8 @@ export function movToMp4Job(file: string, o: { mode: MovMode }, probe: Probe | n
   const tail = ['-movflags', '+faststart', 'output.mp4'];
   const reencode = ['-i', inputName, ...maps, ...X264, ...audio, ...tail];
   const codec = probe?.video[0]?.codec;
-  const copyVideo = o.mode === 'keep' || codec === 'h264';
   const job: Job = { inputName, outputName: 'output.mp4', mime: MIME.mp4, args: reencode };
-  if (copyVideo) {
+  if (o.mode === 'keep' || codec === 'h264') {
     const tag = codec === 'hevc' ? ['-tag:v', 'hvc1'] : [];
     job.args = ['-i', inputName, ...maps, '-c:v', 'copy', ...tag, ...audio, ...tail];
     job.fallbacks = [{ args: reencode, note: 'The video could not be copied as it is, so it was converted to H.264 instead (slower, a very small quality change).' }];
@@ -273,6 +272,7 @@ export const TARGET_MIN_MB = 1;
 export const TARGET_MAX_MB = 2000;
 /** Share of the target the video may use: room for the MP4 container, rate-control drift and MB-versus-MiB differences. */
 export const SIZE_SAFETY = 0.94;
+const HEIGHT_CHOICES = ['auto', 'original', '1080', '720', '480', '360'] as const;
 
 /**
  * Bit budget for a target size. The encoder is constrained (VBV) to `videoBps`, so the file cannot exceed
@@ -290,11 +290,14 @@ export function autoHeight(videoBps: number): number | null {
   return videoBps < 250_000 ? 360 : videoBps < 600_000 ? 480 : videoBps < 1_500_000 ? 720 : null;
 }
 
+const checkTarget = (mb: number) => {
+  if (!Number.isFinite(mb) || mb < TARGET_MIN_MB || mb > TARGET_MAX_MB) throw new ToolError(`Enter a target size between ${TARGET_MIN_MB} and ${TARGET_MAX_MB} MB`);
+};
+
 export function targetSizeJob(file: string, o: { targetMB: number; height: string }, probe: Probe | null): Job {
   const inputName = inputNameFor(file);
-  if (!Number.isFinite(o.targetMB) || o.targetMB < TARGET_MIN_MB || o.targetMB > TARGET_MAX_MB)
-    throw new ToolError(`Enter a target size between ${TARGET_MIN_MB} and ${TARGET_MAX_MB} MB`);
-  if (!['auto', 'original', '1080', '720', '480', '360'].includes(o.height)) throw new ToolError('Unknown size choice');
+  checkTarget(o.targetMB);
+  if (!(HEIGHT_CHOICES as readonly string[]).includes(o.height)) throw new ToolError('Unknown size choice');
   const duration = probe?.durationSeconds ?? 0;
   if (!(duration > 0)) throw new ToolError('The length of this video could not be read, so a bit rate for the target size cannot be worked out. The regular “Compress video” tool does not need it.');
   const hasAudio = (probe?.audio.length ?? 0) > 0;
@@ -333,8 +336,8 @@ export function planJob(tool: ToolId, fileName: string, v: Record<string, string
     }
     default: { // compress-to-size
       const targetMB = Number(v.targetMB);
-      if (!Number.isFinite(targetMB) || targetMB < TARGET_MIN_MB || targetMB > TARGET_MAX_MB) throw new ToolError(`Enter a target size between ${TARGET_MIN_MB} and ${TARGET_MAX_MB} MB`);
-      const height = oneOf(v.height, ['auto', 'original', '1080', '720', '480', '360'] as const, 'size choice');
+      checkTarget(targetMB);
+      const height = oneOf(v.height, HEIGHT_CHOICES, 'size choice');
       return { needsProbe: true, inputName, build: (p) => targetSizeJob(fileName, { targetMB, height }, p) };
     }
   }
@@ -349,7 +352,6 @@ export function buildJob(tool: ToolId, fileName: string, v: Record<string, strin
     case 'video-to-gif': return gifJob(fileName, { start: v.start, seconds: Number(v.seconds), width: Number(v.width), fps: Number(v.fps) });
     case 'resize-video': return resizeJob(fileName, { size: v.size, upscale: v.upscale === 'yes' });
     case 'audio-converter': return audioJob(fileName, { format: v.format as AudioFormat, kbps: Number(v.kbps) });
-    case 'mov-to-mp4': case 'mkv-to-mp4': case 'compress-to-size': throw new ToolError('This tool must look inside the file first: use planJob');
     default: throw new ToolError('Unknown tool');
   }
 }
