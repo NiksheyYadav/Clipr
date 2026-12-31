@@ -1,4 +1,4 @@
-export interface Guide { slug: string; title: string; description: string; body: string }
+export interface Guide { slug: string; title: string; description: string; body: string; /** Shows the affiliate disclosure above the article. Set it on any guide that contains an affiliate link. */ affiliate?: boolean }
 export const GUIDES: Guide[] = [
   {
     slug: 'how-to-reduce-video-size', title: 'How to reduce a video’s file size without ruining it',
