@@ -4,8 +4,11 @@ import ToolApp from '../components/ToolApp.astro';
 import AdSlot from '../components/AdSlot.astro';
 import { SITE } from '../config';
 import { TOOLS, toolById } from '../data/tools';
+import { NEXT_STEPS } from '../data/next-steps';
+import { nextStepFor } from '../lib/affiliate';
 export function getStaticPaths() { return TOOLS.map((tool) => ({ params: { tool: tool.slug }, props: { tool } })); }
 const { tool } = Astro.props;
+const next = nextStepFor(tool.id, NEXT_STEPS);
 const url = new URL(`/${tool.slug}/`, SITE.url).href;
 const jsonLd = [
   { '@context': 'https://schema.org', '@type': 'WebApplication', name: tool.name, url, description: tool.description, applicationCategory: 'MultimediaApplication', operatingSystem: 'Any (web browser)', offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } },
@@ -16,7 +19,7 @@ const jsonLd = [
 <Layout title={tool.title} description={tool.description} jsonLd={jsonLd}>
   <h1>{tool.h1}</h1>
   <p class="lead">{tool.intro}</p>
-  <ToolApp tool={tool} />
+  <ToolApp tool={tool} next={next} />
   <AdSlot />
   <h2>How to use</h2>
   <ol>{tool.steps.map((s) => <li>{s}</li>)}</ol>

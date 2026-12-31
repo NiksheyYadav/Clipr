@@ -8,6 +8,7 @@
     "build": "astro build",
     "build:prod": "node scripts/check-launch.mjs && astro build",
     "preview": "astro preview",
+    "indexnow": "node scripts/indexnow.mjs",
     "test": "vitest run",
     "e2e": "node e2e/run.mjs"
   },

@@ -1,4 +1,4 @@
-import { buildJob, outputFileName, ToolError, type ToolId } from '../lib/tools';
+import { outputFileName, planJob, ToolError, type ToolId } from '../lib/tools';
 import { Cancelled, cancelJob, runJob } from '../lib/ffmpeg';
 import { LIMITS } from '../config';
 
@@ -8,7 +8,7 @@ if (root) init(root);
 function init(root: HTMLElement) {
   const q = <T extends HTMLElement>(s: string) => root.querySelector<T>(`[${s}]`)!;
   const tool = root.dataset.tool as ToolId;
-  const SUFFIX: Record<ToolId, string> = { 'video-to-mp3': '', 'compress-video': '-compressed', 'convert-video': '', 'trim-video': '-trimmed', 'video-to-gif': '', 'resize-video': '-resized', 'audio-converter': '' };
+  const SUFFIX: Record<ToolId, string> = { 'video-to-mp3': '', 'compress-video': '-compressed', 'convert-video': '', 'trim-video': '-trimmed', 'video-to-gif': '', 'resize-video': '-resized', 'audio-converter': '', 'mov-to-mp4': '', 'mkv-to-mp4': '', 'compress-to-size': '-compressed' };
   const drop = q('data-drop'), input = q<HTMLInputElement>('data-file'), controls = q('data-controls'), warn = q('data-warn');
   const runBtn = q<HTMLButtonElement>('data-run'), cancelBtn = q('data-cancel'), box = q('data-progress-box');
   const status = q('data-status'), bar = q<HTMLProgressElement>('data-bar'), error = q('data-error'), result = q('data-result');
@@ -60,24 +60,24 @@ function init(root: HTMLElement) {
   async function run() {
     if (!file || busy) return;
     show(error, false); show(result, false);
-    let job;
-    try { job = buildJob(tool, file.name, values()); } catch (e) { fail(e instanceof ToolError ? e.message : 'Invalid settings'); return; }
+    const vals = values();
+    let plan;
+    try { plan = planJob(tool, file.name, vals); } catch (e) { fail(e instanceof ToolError ? e.message : 'Invalid settings'); return; }
     setBusy(true); status.textContent = 'Starting…';
     try {
-      const blob = await runJob(file, job, {
+      const { blob, notes } = await runJob(file, plan, {
         onStatus: (m, f) => { status.textContent = m; if (f !== undefined) bar.value = f; },
         onProgress: (f) => { bar.value = f; status.textContent = `Working… ${Math.round(f * 100)}%`; },
       });
       clearUrl(); objectUrl = URL.createObjectURL(blob);
-      const ext = job.outputName.split('.').pop()!;
+      const ext = extOf(plan);
       dl.href = objectUrl; dl.download = outputFileName(file.name, ext, SUFFIX[tool]);
       dl.textContent = `Download ${ext.toUpperCase()} (${fmt(blob.size)})`;
       const saved = file.size > 0 ? Math.round((1 - blob.size / file.size) * 100) : 0;
-      q('data-result-text').textContent = tool === 'compress-video'
-        ? (saved > 0 ? `Done! ${fmt(file.size)} → ${fmt(blob.size)} (${saved}% smaller).` : `Done, but this video was already well compressed (${fmt(file.size)} → ${fmt(blob.size)}). Try a stronger level or a lower height.`)
-        : `Done! Your file is ready (${fmt(blob.size)}).`;
+      q('data-result-text').textContent = resultText(tool, file.size, blob.size, saved, vals);
+      const noteEl = q('data-result-note'); noteEl.textContent = notes.join(' '); show(noteEl, notes.length > 0);
       const preview = q('data-preview'); preview.textContent = '';
-      const el = job.mime.startsWith('audio') ? document.createElement('audio') : job.mime === 'image/gif' ? document.createElement('img') : document.createElement('video');
+      const el = blob.type.startsWith('audio') ? document.createElement('audio') : blob.type === 'image/gif' ? document.createElement('img') : document.createElement('video');
       (el as HTMLMediaElement).src = objectUrl; if (el instanceof HTMLMediaElement) el.controls = true; else (el as HTMLImageElement).alt = 'Preview of your GIF';
       preview.appendChild(el);
       show(result, true);
@@ -95,4 +95,24 @@ function init(root: HTMLElement) {
   runBtn.addEventListener('click', run);
   cancelBtn.addEventListener('click', () => { cancelJob(); status.textContent = 'Cancelled.'; });
   q('data-again').addEventListener('click', () => { show(result, false); clearUrl(); file = null; input.value = ''; show(controls, false); q('data-drop-title').textContent = drop.dataset.defaultTitle ?? 'Choose a file or drop it here'; q('data-drop-sub').textContent = 'Files stay on your device'; });
+}
+
+/** The output extension of a job or plan. For a probe plan the extension is fixed per tool, so it is read from the tool id. */
+function extOf(plan: ReturnType<typeof planJob>): string {
+  return 'outputName' in plan ? plan.outputName.split('.').pop()! : 'mp4'; // the three probe tools all write MP4
+}
+
+function resultText(tool: ToolId, before: number, after: number, saved: number, vals: Record<string, string>): string {
+  const fmt = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+  if (tool === 'compress-video')
+    return saved > 0 ? `Done! ${fmt(before)} → ${fmt(after)} (${saved}% smaller).` : `Done, but this video was already well compressed (${fmt(before)} → ${fmt(after)}). Try a stronger level or a lower height.`;
+  if (tool === 'compress-to-size') {
+    const target = Number(vals.targetMB);
+    const head = `Done! ${fmt(before)} → ${fmt(after)} (your target was ${target} MB).`;
+    if (before <= target * 1_000_000) return `${head} Your original was already under that size, so you may not need this.`;
+    if (after > target * 1_000_000) return `${head} It is a little over: choose a smaller target and try again.`;
+    if (after < target * 600_000) return `${head} It came out well under the target because this video did not need more detail.`;
+    return head;
+  }
+  return `Done! Your file is ready (${fmt(after)}).`;
 }

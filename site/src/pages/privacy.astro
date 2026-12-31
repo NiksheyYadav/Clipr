@@ -1,7 +1,11 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import { SITE } from '../config';
+import { GUIDES } from '../data/guides';
+import { NEXT_STEPS } from '../data/next-steps';
+import { hasAffiliateContent } from '../lib/affiliate';
 const ads = Boolean(SITE.adsenseClient);
+const affiliate = hasAffiliateContent(GUIDES, NEXT_STEPS);
 ---
 <Layout title={`Privacy Policy: ${SITE.name}`} description={`How ${SITE.name} handles your files and data.`}>
   <h1>Privacy policy</h1>
@@ -16,6 +20,12 @@ const ads = Boolean(SITE.adsenseClient);
     <>
       <h2>Analytics</h2>
       <p>We use Cloudflare Web Analytics to count visits and measure page speed. It collects basic information about visits, such as which pages were viewed and how fast they loaded. According to Cloudflare’s documentation it does not log query strings, to avoid collecting potentially sensitive data, and it keeps its data for about six months. It never includes your files, and we do not use it to identify individual visitors. See <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener">Cloudflare’s privacy policy</a> for details.</p>
+    </>
+  )}
+  {affiliate && (
+    <>
+      <h2>Affiliate links</h2>
+      <p>Some pages contain affiliate links, and each one is marked on the page. If you click one and buy something, we may earn a commission at no extra cost to you. The company you visit has its own privacy policy and may set its own cookies. We never share your files with them: your files are not uploaded anywhere.</p>
     </>
   )}
   <h2>Advertising and cookies</h2>
