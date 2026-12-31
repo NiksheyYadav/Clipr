@@ -1,4 +1,5 @@
 import { outputFileName, planJob, ToolError, type ToolId } from '../lib/tools';
+import { resultText } from '../lib/result-text';
 import { Cancelled, cancelJob, runJob } from '../lib/ffmpeg';
 import { LIMITS } from '../config';
 
@@ -73,8 +74,7 @@ function init(root: HTMLElement) {
       const ext = extOf(plan);
       dl.href = objectUrl; dl.download = outputFileName(file.name, ext, SUFFIX[tool]);
       dl.textContent = `Download ${ext.toUpperCase()} (${fmt(blob.size)})`;
-      const saved = file.size > 0 ? Math.round((1 - blob.size / file.size) * 100) : 0;
-      q('data-result-text').textContent = resultText(tool, file.size, blob.size, saved, vals);
+      q('data-result-text').textContent = resultText(tool, file.size, blob.size, vals);
       const noteEl = q('data-result-note'); noteEl.textContent = notes.join(' '); show(noteEl, notes.length > 0);
       const preview = q('data-preview'); preview.textContent = '';
       const el = blob.type.startsWith('audio') ? document.createElement('audio') : blob.type === 'image/gif' ? document.createElement('img') : document.createElement('video');
@@ -100,19 +100,4 @@ function init(root: HTMLElement) {
 /** The output extension of a job or plan. For a probe plan the extension is fixed per tool, so it is read from the tool id. */
 function extOf(plan: ReturnType<typeof planJob>): string {
   return 'outputName' in plan ? plan.outputName.split('.').pop()! : 'mp4'; // the three probe tools all write MP4
-}
-
-function resultText(tool: ToolId, before: number, after: number, saved: number, vals: Record<string, string>): string {
-  const fmt = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
-  if (tool === 'compress-video')
-    return saved > 0 ? `Done! ${fmt(before)} → ${fmt(after)} (${saved}% smaller).` : `Done, but this video was already well compressed (${fmt(before)} → ${fmt(after)}). Try a stronger level or a lower height.`;
-  if (tool === 'compress-to-size') {
-    const target = Number(vals.targetMB);
-    const head = `Done! ${fmt(before)} → ${fmt(after)} (your target was ${target} MB).`;
-    if (before <= target * 1_000_000) return `${head} Your original was already under that size, so you may not need this.`;
-    if (after > target * 1_000_000) return `${head} It is a little over: choose a smaller target and try again.`;
-    if (after < target * 600_000) return `${head} It came out well under the target because this video did not need more detail.`;
-    return head;
-  }
-  return `Done! Your file is ready (${fmt(after)}).`;
 }

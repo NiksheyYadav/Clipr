@@ -103,3 +103,18 @@ export async function runIndexNow({ siteUrl, key, noindex, submit, readText, fet
     return { ok: false, sent: 0, urls, lines: [...lines, `✗ Could not reach IndexNow: ${e.message}`] };
   }
 }
+
+/** Command-line options of scripts/indexnow.mjs. Unknown options are an error: a typo such as --sumbit must never look like a successful dry run. */
+export function parseArgs(argv) {
+  const out = { submit: false, dist: 'dist' };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--submit') out.submit = true;
+    else if (a === '--dist') {
+      const v = argv[++i];
+      if (!v || v.startsWith('--')) throw new Error('--dist needs a folder, for example: npm run indexnow -- --dist dist');
+      out.dist = v;
+    } else throw new Error(`Unknown option ${a}. Use --submit and/or --dist <folder>.`);
+  }
+  return out;
+}

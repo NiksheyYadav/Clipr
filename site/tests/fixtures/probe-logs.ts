@@ -90,3 +90,41 @@ export const vp9OpusMkv = `Input #0, matroska,webm, from 'e_vp9_opus.mkv':
       DURATION        : 00:00:03.008000000
 At least one output file must be specified
 `;
+
+export const tenBitH264Mov = `Input #0, mov,mp4,m4a,3gp,3g2,mj2, from 'f_h264_10bit.mov':
+  Metadata:
+    major_brand     : qt  
+    minor_version   : 512
+    compatible_brands: qt  
+    encoder         : Lavf60.16.100
+  Duration: 00:00:03.00, start: 0.000000, bitrate: 2318 kb/s
+  Stream #0:0[0x1]: Video: h264 (High 10) (avc1 / 0x31637661), yuv420p10le(progressive), 640x480 [SAR 1:1 DAR 4:3], 2239 kb/s, 25 fps, 25 tbr, 12800 tbn (default)
+    Metadata:
+      handler_name    : VideoHandler
+      vendor_id       : FFMP
+      encoder         : Lavc60.31.102 libx264
+  Stream #0:1[0x2]: Audio: aac (LC) (mp4a / 0x6134706D), 44100 Hz, mono, fltp, 69 kb/s (default)
+    Metadata:
+      handler_name    : SoundHandler
+      vendor_id       : [0][0][0][0]
+At least one output file must be specified
+`;
+
+export const hdrHevcMov = `Input #0, mov,mp4,m4a,3gp,3g2,mj2, from 'g_hevc_hdr.mov':
+  Metadata:
+    major_brand     : qt  
+    minor_version   : 512
+    compatible_brands: qt  
+    encoder         : Lavf60.16.100
+  Duration: 00:00:03.00, start: 0.000000, bitrate: 673 kb/s
+  Stream #0:0[0x1]: Video: hevc (Main 10) (hvc1 / 0x31637668), yuv420p10le(tv, bt2020nc/bt2020/arib-std-b67, progressive), 640x480 [SAR 1:1 DAR 4:3], 585 kb/s, 25 fps, 25 tbr, 12800 tbn (default)
+    Metadata:
+      handler_name    : VideoHandler
+      vendor_id       : FFMP
+      encoder         : Lavc60.31.102 libx265
+  Stream #0:1[0x2]: Audio: aac (LC) (mp4a / 0x6134706D), 44100 Hz, mono, fltp, 69 kb/s (default)
+    Metadata:
+      handler_name    : SoundHandler
+      vendor_id       : [0][0][0][0]
+At least one output file must be specified
+`;

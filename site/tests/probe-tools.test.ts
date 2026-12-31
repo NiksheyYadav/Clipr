@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { autoHeight, buildJob, isProbePlan, mkvToMp4Job, movToMp4Job, parseProbe, planJob, sizeBudget, targetSizeJob, ToolError, type Probe } from '../src/lib/tools';
-import { h264PcmMov, h264VorbisMkv, hevcMov, twoAudioSrtMkv, vp9OpusMkv } from './fixtures/probe-logs';
+import { h264PcmMov, h264VorbisMkv, hdrHevcMov, hevcMov, tenBitH264Mov, twoAudioSrtMkv, vp9OpusMkv } from './fixtures/probe-logs';
 
-const P = (o: Partial<Probe>): Probe => ({ durationSeconds: 60, video: [{ codec: 'h264', width: 1920, height: 1080, fps: 30 }], audio: [{ codec: 'aac' }], subtitle: [], ...o });
+const P = (o: Partial<Probe>): Probe => ({ durationSeconds: 60, video: [{ codec: 'h264', width: 1920, height: 1080, fps: 30, pixFmt: 'yuv420p' }], audio: [{ codec: 'aac' }], subtitle: [], ...o });
+/** "Up to 720p" caps the SHORTER side, so a portrait phone video is not squeezed harder than a landscape one. */
+const shortSide = (h: number) => `scale='if(gt(iw,ih),-2,min(iw,${h}))':'if(gt(iw,ih),min(ih,${h}),-2)'`;
 const has = (args: string[], ...seq: string[]) => args.some((_, i) => seq.every((s, j) => args[i + j] === s));
 
 describe('parseProbe (real ffmpeg logs)', () => {
   it('reads an iPhone-style HEVC MOV', () => {
-    expect(parseProbe(hevcMov)).toEqual({ durationSeconds: 3, video: [{ codec: 'hevc', width: 640, height: 480, fps: 25 }], audio: [{ codec: 'aac' }], subtitle: [] });
+    expect(parseProbe(hevcMov)).toEqual({ durationSeconds: 3, video: [{ codec: 'hevc', width: 640, height: 480, fps: 25, pixFmt: 'yuv420p' }], audio: [{ codec: 'aac' }], subtitle: [] });
   });
   it('reads H.264 video with PCM audio', () => {
     const p = parseProbe(h264PcmMov);
@@ -21,7 +23,13 @@ describe('parseProbe (real ffmpeg logs)', () => {
   it('reads Vorbis audio and VP9 + Opus (size sits before "SAR")', () => {
     expect(parseProbe(h264VorbisMkv).audio).toEqual([{ codec: 'vorbis' }]);
     const p = parseProbe(vp9OpusMkv);
-    expect(p.video[0]).toEqual({ codec: 'vp9', width: 640, height: 480, fps: 25 }); expect(p.audio).toEqual([{ codec: 'opus' }]);
+    expect(p.video[0]).toEqual({ codec: 'vp9', width: 640, height: 480, fps: 25, pixFmt: 'yuv420p' }); expect(p.audio).toEqual([{ codec: 'opus' }]);
+  });
+  it('reads the pixel format, which tells 8-bit from 10-bit (and HDR) video', () => {
+    expect(parseProbe(tenBitH264Mov).video[0]).toMatchObject({ codec: 'h264', pixFmt: 'yuv420p10le' });
+    expect(parseProbe(hdrHevcMov).video[0]).toMatchObject({ codec: 'hevc', pixFmt: 'yuv420p10le', width: 640 });
+    expect(parseProbe('  Stream #0:0: Video: mpeg4, yuv420p, 320x240, 25 fps').video[0].pixFmt).toBe('yuv420p');
+    expect(parseProbe('  Stream #0:0: Video: mpeg4').video[0].pixFmt).toBeNull();
   });
   it('returns an empty probe for text it cannot read, and ignores "Duration: N/A"', () => {
     expect(parseProbe('nothing useful here')).toEqual({ durationSeconds: null, video: [], audio: [], subtitle: [] });
@@ -58,6 +66,21 @@ describe('MOV to MP4', () => {
     const c = movToMp4Job('c.mov', { mode: 'compatible' }, null);
     expect(c.args).toContain('libx264'); expect(has(c.args, '-c:a', 'aac')).toBe(true);
     expect(has(movToMp4Job('c.mov', { mode: 'keep' }, null).args, '-c:v', 'copy')).toBe(true);
+  });
+  it('compatible + 10-bit H.264: not copied (it would not play on the devices this mode is for), converted to 8-bit', () => {
+    const j = movToMp4Job('c.mov', { mode: 'compatible' }, parseProbe(tenBitH264Mov));
+    expect(j.args).toContain('libx264'); expect(has(j.args, '-c:v', 'copy')).toBe(false); expect(j.note).toMatch(/10-bit/);
+  });
+  it('compatible + H.264 with an unknown pixel format is still copied (the fallback covers failures)', () => {
+    expect(has(movToMp4Job('c.mov', { mode: 'compatible' }, P({ video: [{ codec: 'h264', width: 1, height: 1, fps: 25, pixFmt: null }] })).args, '-c:v', 'copy')).toBe(true);
+  });
+  it('compatible + HDR HEVC: converted to standard 8-bit and the user is warned that colours can look flatter', () => {
+    const j = movToMp4Job('c.mov', { mode: 'compatible' }, parseProbe(hdrHevcMov));
+    expect(j.args).toContain('libx264'); expect(j.note).toMatch(/10-bit/); expect(j.note).toMatch(/flatter/);
+  });
+  it('an ordinary 8-bit conversion has no colour warning, and keep mode (nothing is converted) has none either', () => {
+    expect(movToMp4Job('c.mov', { mode: 'compatible' }, parseProbe(hevcMov)).note).toBeUndefined();
+    expect(movToMp4Job('c.mov', { mode: 'keep' }, parseProbe(hdrHevcMov)).note).toBeUndefined();
   });
   it('rejects an unknown mode', () => expect(() => movToMp4Job('c.mov', { mode: 'x' as never }, null)).toThrow(ToolError));
 });
@@ -101,6 +124,10 @@ describe('MKV to MP4', () => {
     const j = mkvToMp4Job('m.mkv', { ...o, mode: 'reencode' }, P({}));
     expect(j.args).toContain('libx264'); expect(has(j.args, '-c:v', 'copy')).toBe(false); expect(has(j.args, '-c:a', 'aac')).toBe(true);
   });
+  it('auto + 10-bit H.264 is re-encoded to 8-bit instead of copied, with a colour note', () => {
+    const j = mkvToMp4Job('m.mkv', o, parseProbe(tenBitH264Mov));
+    expect(j.args).toContain('libx264'); expect(has(j.args, '-c:v', 'copy')).toBe(false); expect(j.note).toMatch(/10-bit/);
+  });
   it('without a probe, auto picks the safe full re-encode', () => expect(mkvToMp4Job('m.mkv', o, null).args).toContain('libx264'));
   it('rejects unknown options', () => {
     expect(() => mkvToMp4Job('m.mkv', { ...o, mode: 'x' as never }, null)).toThrow(ToolError);
@@ -134,8 +161,8 @@ describe('target size', () => {
     expect(j.args).not.toContain('-vf'); // 3 Mbit/s is enough for the original size
   });
   it('lowers the picture size automatically when bits are scarce, and honours an explicit choice', () => {
-    expect(targetSizeJob('v.mp4', { targetMB: 20, height: 'auto' }, P({ durationSeconds: 600 })).args).toContain("scale=-2:'min(ih,360)'");
-    expect(targetSizeJob('v.mp4', { targetMB: 25, height: '720' }, P({})).args).toContain("scale=-2:'min(ih,720)'");
+    expect(targetSizeJob('v.mp4', { targetMB: 20, height: 'auto' }, P({ durationSeconds: 600 })).args).toContain(shortSide(360));
+    expect(targetSizeJob('v.mp4', { targetMB: 25, height: '720' }, P({})).args).toContain(shortSide(720));
     expect(targetSizeJob('v.mp4', { targetMB: 20, height: 'original' }, P({ durationSeconds: 600 })).args).not.toContain('-vf');
   });
   it('drops audio mapping when the video has no sound', () => {

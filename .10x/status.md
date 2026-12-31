@@ -10,5 +10,5 @@
 
 ## Update 2026-12-31
 - Done and merged: PR #5 (Pages fix, build+deploy green), PR #6 (FUNDING.yml; GitHub Sponsors profile is live).
-- On branch `claude/site-tools-indexnow-17985586816027` (draft PR): MOV to MP4, MKV to MP4, compress to target size, IndexNow (CLI + key file), affiliate preparation (no links). Fresh evidence: unit 134/134, build:prod exit 0 (32 pages), e2e 72/72. Details and gaps: `.10x/reviews/2026-12-31-tools-indexnow-affiliate.md`.
+- On branch `claude/site-tools-indexnow-17985586816027` (draft PR): MOV to MP4, MKV to MP4, compress to target size, IndexNow (CLI + key file), affiliate preparation (no links). Fresh evidence (after the code-review fixes): unit 153/153, build:prod exit 0 (32 pages), e2e 77/77. Details and gaps: `.10x/reviews/2026-12-31-tools-indexnow-affiliate.md`.
 - Supersedes the 2026-12-29 "paused" note: that work is now complete on the branch.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPayload, collectSitemapUrls, extractLocs, isValidKey, runIndexNow, selectUrls, siteProblems } from '../src/lib/indexnow.mjs';
+import { buildPayload, collectSitemapUrls, extractLocs, isValidKey, parseArgs, runIndexNow, selectUrls, siteProblems } from '../src/lib/indexnow.mjs';
 
 const KEY = '0123456789abcdef0123456789abcdef';
 const SITE = 'https://clipune.com';
@@ -94,4 +94,14 @@ describe('runIndexNow', () => {
     expect(r.ok).toBe(false); expect(r.lines.join('\n')).toMatch(re);
   });
   it('treats 202 as accepted', async () => expect((await runIndexNow({ ...base, submit: true, fetchFn: net(KEY, 202) })).ok).toBe(true));
+});
+
+describe('parseArgs', () => {
+  it('defaults to a dry run on the dist folder', () => expect(parseArgs([])).toEqual({ submit: false, dist: 'dist' }));
+  it('reads --submit and --dist <folder>', () => expect(parseArgs(['--submit', '--dist', 'out'])).toEqual({ submit: true, dist: 'out' }));
+  it('rejects a --dist without a folder, with a usage hint', () => {
+    expect(() => parseArgs(['--dist'])).toThrow(/--dist/);
+    expect(() => parseArgs(['--dist', '--submit'])).toThrow(/--dist/);
+  });
+  it('rejects unknown options, so a typo like --sumbit can never pass as a harmless dry run', () => expect(() => parseArgs(['--sumbit'])).toThrow(/unknown option.*--sumbit/i));
 });

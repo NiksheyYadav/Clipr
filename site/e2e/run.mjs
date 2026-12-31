@@ -39,6 +39,10 @@ const hevcMov = join(out, 'iPhone clip.mov');
 ff(...tv, ...tone(440), '-t', '3', '-c:v', 'libx265', '-tag:v', 'hvc1', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', hevcMov);
 const pcmMov = join(out, 'screen recording.mov');
 ff(...tv, ...tone(440), '-t', '3', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'pcm_s16le', pcmMov);
+const tenBitMov = join(out, 'hdr-ish 10bit.mov');
+ff(...tv, ...tone(440), '-t', '3', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p10le', '-c:a', 'aac', tenBitMov);
+const portrait = join(out, 'portrait phone.mp4'); // 540x960, like a phone held upright
+ff('-f', 'lavfi', '-i', 'testsrc2=size=540x960:rate=25', ...tone(440), '-t', '3', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', portrait);
 const srt = join(out, 'subs.srt');
 writeFileSync(srt, '1\n00:00:00,000 --> 00:00:01,500\nHello subtitle\n\n2\n00:00:01,500 --> 00:00:03,000\nSecond line\n');
 const mkvTwo = join(out, 'film two audio.mkv');
@@ -116,6 +120,9 @@ try {
   res = await runTool(page, { mode: 'compatible' }, 'mov-compat-h264', pcmMov);
   if (res.error) check('mov compatible (H.264 + PCM)', false, res.error); else { const p = probe(res.file);
     check('mov: an H.264 video is only repackaged (identical frames) and PCM sound becomes AAC', md5v(res.file) === md5v(pcmMov) && stream(p, 'audio')?.codec_name === 'aac', stream(p, 'audio')?.codec_name); }
+  res = await runTool(page, { mode: 'compatible' }, 'mov-10bit', tenBitMov);
+  if (res.error) check('mov compatible (10-bit H.264)', false, res.error); else { const v = stream(probe(res.file), 'video');
+    check('mov: 10-bit H.264 is converted to plain 8-bit (not copied) and the colour warning is shown', v?.codec_name === 'h264' && v?.pix_fmt === 'yuv420p' && md5v(res.file) !== md5v(tenBitMov) && /10-bit/.test(res.note), `${v?.pix_fmt} | ${res.note}`); }
   check('mov: no page errors', page.errors.length === 0, page.errors.join(' | ')); await page.close();
 
   // ---- MKV to MP4
@@ -148,6 +155,12 @@ try {
     check('target size: a video already under the target is told so', statSync(res.file).size < 25_000_000 && /already/i.test(res.text), res.text);
   res = await runTool(page, { targetMB: '1', height: 'auto' }, 'size-long', longClip);
   check('target size: a target that is too small for a 2-hour video is refused with advice', !!res.error && /too small/i.test(res.error) && /trim/i.test(res.error), res.error || 'no error');
+  res = await runTool(page, { targetMB: '25', height: '360' }, 'size-portrait', portrait);
+  if (res.error) check('target size portrait', false, res.error); else { const v = stream(probe(res.file), 'video');
+    check('target size: "up to 360p" limits the shorter side, so a 540x960 portrait video becomes 360x640', v?.width === 360 && v?.height === 640, `${v?.width}x${v?.height}`); }
+  res = await runTool(page, { targetMB: '25', height: '360' }, 'size-landscape', input);
+  if (res.error) check('target size landscape', false, res.error); else { const v = stream(probe(res.file), 'video');
+    check('target size: a landscape 640x480 video at "up to 360p" becomes 480x360', v?.width === 480 && v?.height === 360, `${v?.width}x${v?.height}`); }
   res = await runTool(page, { targetMB: '0', height: 'auto' }, 'size-zero', input);
   check('target size: 0 MB is refused', !!res.error && /between 1 and 2000/.test(res.error), res.error || 'no error');
   check('target size: no page errors', page.errors.length === 0, page.errors.join(' | ')); await page.close();
@@ -158,14 +171,17 @@ try {
   check('IndexNow: the key file is served at /<key>.txt with exactly the key', keyRes.status === 200 && (await keyRes.text()).trim() === siteConfig.indexnowKey);
   const prodDist = join(root, 'dist-e2e-prod');
   rmSync(prodDist, { recursive: true, force: true });
-  const prodEnv = { ...process.env, PUBLIC_SITE_URL: 'https://clipune.com' };
+  const prodEnv = { ...process.env }; delete prodEnv.PUBLIC_SITE_URL; delete prodEnv.PUBLIC_NOINDEX; // as on a real deploy: the default URL comes from site.config.json
   const b2 = spawnSync('npx', ['astro', 'build', '--outDir', 'dist-e2e-prod'], { cwd: root, env: prodEnv, stdio: 'ignore' });
   const dry = spawnSync('node', ['scripts/indexnow.mjs', '--dist', 'dist-e2e-prod'], { cwd: root, env: prodEnv, encoding: 'utf8' });
   const sitemap = existsSync(join(prodDist, 'sitemap-0.xml')) ? readFileSync(join(prodDist, 'sitemap-0.xml'), 'utf8') : '';
   check('IndexNow: a dry run succeeds, says so, and sends nothing', b2.status === 0 && dry.status === 0 && /Dry run/.test(dry.stdout) && /Found \d+ URLs/.test(dry.stdout), (dry.stdout + dry.stderr).split('\n')[0]);
-  check('IndexNow: the sitemap includes the three new tool pages', ['/mov-to-mp4/', '/mkv-to-mp4/', '/compress-video-to-size/'].every((u) => sitemap.includes(`https://clipune.com${u}`)));
+  check('sitemap: defaults to the address in site.config.json, never example.com', sitemap.includes(siteConfig.url) && !sitemap.includes('example.com'));
+  check('IndexNow: the sitemap includes the three new tool pages', ['/mov-to-mp4/', '/mkv-to-mp4/', '/compress-video-to-size/'].every((u) => sitemap.includes(`${siteConfig.url}${u}`)));
   const noidx = spawnSync('node', ['scripts/indexnow.mjs', '--dist', 'dist-e2e-prod'], { cwd: root, env: { ...prodEnv, PUBLIC_NOINDEX: '1' }, encoding: 'utf8' });
   check('IndexNow: refuses a PUBLIC_NOINDEX=1 test build', noidx.status !== 0 && /noindex/i.test(noidx.stdout + noidx.stderr));
+  const typo = spawnSync('node', ['scripts/indexnow.mjs', '--sumbit'], { cwd: root, env: prodEnv, encoding: 'utf8' });
+  check('IndexNow: a mistyped option is an error, not a silent dry run', typo.status !== 0 && /unknown option/i.test(typo.stdout + typo.stderr));
   rmSync(prodDist, { recursive: true, force: true });
   const htmlFiles = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? htmlFiles(join(d, e.name)) : e.name.endsWith('.html') ? [join(d, e.name)] : []));
   const sponsored = htmlFiles(dist).filter((f) => /rel="[^"]*sponsored/.test(readFileSync(f, 'utf8')));

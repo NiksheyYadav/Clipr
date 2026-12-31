@@ -22,7 +22,7 @@ export interface Job {
 /** What is inside the file, read from ffmpeg's own `-i` log. */
 export interface Probe {
   durationSeconds: number | null;
-  video: { codec: string; width: number | null; height: number | null; fps: number | null }[];
+  video: { codec: string; width: number | null; height: number | null; fps: number | null; pixFmt: string | null }[];
   audio: { codec: string }[];
   subtitle: { codec: string }[];
 }
@@ -181,11 +181,18 @@ export function parseProbe(log: string): Probe {
     else if (!/\(attached pic\)/.test(m[3])) {
       const size = /\b(\d{2,5})x(\d{2,5})\b/.exec(m[3]);
       const fps = /(\d+(?:\.\d+)?)\s+fps/.exec(m[3]);
-      probe.video.push({ codec, width: size ? Number(size[1]) : null, height: size ? Number(size[2]) : null, fps: fps ? Number(fps[1]) : null });
+      const pix = /(?:^|\))\s*,\s*([a-z][a-z0-9_]*)/.exec(m[3]); // "(High 10) (avc1 / 0x..), yuv420p10le(...)" or ", yuv420p, 320x240"
+      probe.video.push({ codec, width: size ? Number(size[1]) : null, height: size ? Number(size[2]) : null, fps: fps ? Number(fps[1]) : null, pixFmt: pix ? pix[1] : null });
     }
   }
   return probe;
 }
+
+type VideoInfo = Probe['video'][number] | undefined;
+/** Plain 8-bit 4:2:0 is what every device decodes. Unknown counts as fine: a failed copy still falls back to a re-encode. */
+const plain8bit = (v: VideoInfo) => !v?.pixFmt || v.pixFmt === 'yuv420p' || v.pixFmt === 'yuvj420p';
+const deepColour = (v: VideoInfo) => /(10|12|14|16)(le|be)$/.test(v?.pixFmt ?? '');
+const COLOUR_NOTE = 'This video uses 10-bit colour (often HDR). It was converted to standard 8-bit video, so colours can look flatter than in the original.';
 
 const X264 = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p'];
 const MP4_COPY_AUDIO = new Set(['aac', 'mp3']); // codecs every MP4 player handles; anything else becomes AAC
@@ -207,13 +214,14 @@ export function movToMp4Job(file: string, o: { mode: MovMode }, probe: Probe | n
   const audio = probe?.audio[0] && MP4_COPY_AUDIO.has(probe.audio[0].codec) ? ['-c:a', 'copy'] : ['-c:a', 'aac', '-b:a', '160k'];
   const tail = ['-movflags', '+faststart', 'output.mp4'];
   const reencode = ['-i', inputName, ...maps, ...X264, ...audio, ...tail];
-  const codec = probe?.video[0]?.codec;
+  const source = probe?.video[0];
+  const codec = source?.codec;
   const job: Job = { inputName, outputName: 'output.mp4', mime: MIME.mp4, args: reencode };
-  if (o.mode === 'keep' || codec === 'h264') {
+  if (o.mode === 'keep' || (codec === 'h264' && plain8bit(source))) {
     const tag = codec === 'hevc' ? ['-tag:v', 'hvc1'] : [];
     job.args = ['-i', inputName, ...maps, '-c:v', 'copy', ...tag, ...audio, ...tail];
     job.fallbacks = [{ args: reencode, note: 'The video could not be copied as it is, so it was converted to H.264 instead (slower, a very small quality change).' }];
-  }
+  } else if (deepColour(source)) job.note = COLOUR_NOTE;
   return job;
 }
 
@@ -254,7 +262,8 @@ export function mkvToMp4Job(file: string, o: { mode: MkvMode; audio: 'first' | '
     ...audioCodecs(reencodeAudio), ...(subs ? ['-c:s', 'mov_text'] : []), '-movflags', '+faststart', 'output.mp4',
   ];
 
-  const copyVideo = o.mode === 'auto' && probe?.video[0]?.codec === 'h264';
+  const source = probe?.video[0];
+  const copyVideo = o.mode === 'auto' && source?.codec === 'h264' && plain8bit(source);
   const reencodeNote = 'A fast copy was not possible for this file, so it was converted to H.264 + AAC instead (slower).';
   const noSubsNote = 'The subtitles could not be stored in an MP4, so they were left out.';
   const fallbacks: Attempt[] = [];
@@ -262,7 +271,8 @@ export function mkvToMp4Job(file: string, o: { mode: MkvMode; audio: 'first' | '
   if (withSubs) fallbacks.push({ args: make(false, false, true), note: copyVideo ? `${reencodeNote} ${noSubsNote}` : noSubsNote });
   const job: Job = { inputName, outputName: 'output.mp4', mime: MIME.mp4, args: make(copyVideo, withSubs, o.mode === 'reencode') };
   if (fallbacks.length) job.fallbacks = fallbacks;
-  if (note) job.note = note;
+  const notes = [note, !copyVideo && deepColour(source) ? COLOUR_NOTE : undefined].filter(Boolean);
+  if (notes.length) job.note = notes.join(' ');
   return job;
 }
 
@@ -290,6 +300,9 @@ export function autoHeight(videoBps: number): number | null {
   return videoBps < 250_000 ? 360 : videoBps < 600_000 ? 480 : videoBps < 1_500_000 ? 720 : null;
 }
 
+/** "Up to 720p" limits the SHORTER side (never enlarges), so a portrait phone video is not squeezed harder than a landscape one. */
+const shortSideScale = (h: number) => `scale='if(gt(iw,ih),-2,min(iw,${h}))':'if(gt(iw,ih),min(ih,${h}),-2)'`;
+
 const checkTarget = (mb: number) => {
   if (!Number.isFinite(mb) || mb < TARGET_MIN_MB || mb > TARGET_MAX_MB) throw new ToolError(`Enter a target size between ${TARGET_MIN_MB} and ${TARGET_MAX_MB} MB`);
 };
@@ -306,7 +319,7 @@ export function targetSizeJob(file: string, o: { targetMB: number; height: strin
     throw new ToolError(`${o.targetMB} MB is too small for a video this long: it would leave only ${Math.max(0, Math.round(videoBps / 1000))} kb/s for the picture. Choose a bigger size or trim the video first.`);
   const height = o.height === 'auto' ? autoHeight(videoBps) : o.height === 'original' ? null : Number(o.height);
   const k = `${Math.floor(videoBps / 1000)}k`;
-  const vf = height ? ['-vf', `scale=-2:'min(ih,${height})'`] : [];
+  const vf = height ? ['-vf', shortSideScale(height)] : [];
   return { inputName, outputName: 'output.mp4', mime: MIME.mp4,
     args: ['-i', inputName, '-map', '0:v:0', ...(hasAudio ? ['-map', '0:a:0'] : []),
       '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-maxrate', k, '-bufsize', k, '-pix_fmt', 'yuv420p', ...vf,
