@@ -1,7 +1,9 @@
 ---
 import type { Tool } from '../data/tools';
-interface Props { tool: Tool }
-const { tool } = Astro.props;
+import { AFFILIATE_DISCLOSURE, type NextStep } from '../lib/affiliate';
+interface Props { tool: Tool; next?: NextStep | null }
+const { tool, next = null } = Astro.props;
+const external = next ? /^https:/.test(next.href) : false; // opens in a new tab: always without access to this page (noopener)
 ---
 <section class="tool" data-tool-app data-tool={tool.id} aria-label={tool.name}>
   <p><span class="privacy-badge">🔒 Runs in your browser: your file is never uploaded</span></p>
@@ -34,8 +36,17 @@ const { tool } = Astro.props;
   <p class="msg err hidden" data-error role="alert"></p>
   <div class="result hidden" data-result>
     <p class="msg ok" data-result-text></p>
+    <p class="msg warn hidden" data-result-note role="status"></p>
     <div data-preview></div>
     <div class="row"><a class="btn" data-download href="#" download>Download</a><button class="btn secondary" type="button" data-again>Process another file</button></div>
+    {next && (
+      <aside class="next-step" aria-label="Suggested next step">
+        <p class="label">Suggested next step{next.affiliate && <> · <strong>Affiliate link</strong></>}</p>
+        <p><strong>{next.title}</strong> {next.text}</p>
+        {next.affiliate && <p class="fine">{AFFILIATE_DISCLOSURE}</p>}
+        <a class="btn secondary" href={next.href} rel={next.affiliate ? 'sponsored noopener noreferrer' : external ? 'noopener noreferrer' : undefined} target={external ? '_blank' : undefined}>{next.cta}</a>
+      </aside>
+    )}
   </div>
 </section>
 <script>import '../scripts/tool-ui';</script>

@@ -1,4 +1,4 @@
-export interface Guide { slug: string; title: string; description: string; body: string }
+export interface Guide { slug: string; title: string; description: string; body: string; /** Shows the affiliate disclosure above the article. Set it on any guide that contains an affiliate link. */ affiliate?: boolean }
 export const GUIDES: Guide[] = [
   {
     slug: 'how-to-reduce-video-size', title: 'How to reduce a video’s file size without ruining it',
@@ -9,7 +9,7 @@ export const GUIDES: Guide[] = [
 <h2>3. Cut what you do not need</h2><p>Trimming the beginning and end is the only way to shrink a video with no quality loss at all. If a clip has a slow start or a long goodbye, trim it first.</p>
 <h2>4. Pick a modern format</h2><p>MP4 with H.264 is understood by almost every device and compresses well. Older formats such as AVI are usually larger for the same quality.</p>
 <h2>5. Know the limits</h2><p>Many apps have size caps. Check the limit, compress, and watch the result before sending it. If it still looks too soft, lower the resolution instead of compressing harder.</p>
-<p>You can do all of this for free in your browser with our <a href="/compress-video/">video compressor</a> and <a href="/trim-video/">video trimmer</a>. Your files are processed on your device and never uploaded.</p>`,
+<p>You can do all of this for free in your browser with our <a href="/compress-video/">video compressor</a>, or the <a href="/compress-video-to-size/">target-size compressor</a> when you need to stay under a specific number of megabytes and <a href="/trim-video/">video trimmer</a>. Your files are processed on your device and never uploaded.</p>`,
   },
   {
     slug: 'mp4-vs-mkv-vs-webm', title: 'MP4 vs MKV vs WebM: which video format should you use?',
@@ -19,7 +19,7 @@ export const GUIDES: Guide[] = [
 <h2>MKV: the flexible one</h2><p>MKV can hold almost any codec, many audio tracks and many subtitles. It is popular for archives and downloads. Some TVs and phones do not play it, and it is not supported in every editing program.</p>
 <h2>WebM: built for the web</h2><p>WebM holds VP8 or VP9 video with Opus or Vorbis audio and is designed for websites. It is well supported in browsers but less so in video editors and on older devices.</p>
 <h2>Changing container vs changing codec</h2><p>Moving the same streams from MKV to MOV, for example, is instant and loses nothing. Changing the codec means re-encoding, which takes longer and can lose a little quality.</p>
-<p>Need to switch? Use the free <a href="/convert-video/">video converter</a>: it runs in your browser and never uploads your file.</p>`,
+<p>Need to switch? Use the free <a href="/convert-video/">video converter</a>, or the <a href="/mkv-to-mp4/">MKV to MP4 converter</a> if you also want to choose audio tracks and subtitles: it runs in your browser and never uploads your file.</p>`,
   },
 
   {
@@ -135,7 +135,7 @@ export const GUIDES: Guide[] = [
 <h2>Two ways to fix it</h2>
 <ol><li><strong>Change the phone setting.</strong> In the Camera settings choose the most compatible format. Future videos will use H.264 and play almost anywhere.</li><li><strong>Convert existing files to MP4.</strong> MP4 with H.264 is the format almost every device understands.</li></ol>
 <h2>Convert in your browser</h2>
-<p>Use the <a href="/convert-video/">video converter</a>: choose your MOV file, select <strong>MP4</strong> and convert. Because HEVC has to be turned into H.264, the video is re-encoded, which takes longer than a simple repackage, and files from the phone can be large, so try a short clip first.</p>
+<p>Use the <a href="/mov-to-mp4/">MOV to MP4 converter</a>: choose your MOV file, select <strong>MP4</strong> and convert. Because HEVC has to be turned into H.264, the video is re-encoded, which takes longer than a simple repackage, and files from the phone can be large, so try a short clip first.</p>
 <h2>Tips</h2>
 <ul><li>Vertical videos keep their orientation.</li><li>If the file is huge, use the <a href="/compress-video/">compressor</a> after converting, or <a href="/resize-video/">resize</a> to 1080p.</li><li>Your videos are processed on your own device, which matters for personal footage.</li></ul>`,
   },

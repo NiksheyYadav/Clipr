@@ -1,3 +1,3 @@
 # Architect: video-tools-site
-Static Astro site (`site/`), Cloudflare Pages. `lib/tools.ts` pure arg builders; `lib/ffmpeg.ts` browser runner (verified CDN core, progress, cancel, fallback args);
-`data/tools.ts` drives page generation; `scripts/tool-ui.ts` is the only DOM logic. Failure modes: CDN down, out of memory, unsupported codec, tab closed. See ADR-002/003/004.
+Pure core (`src/lib/tools.ts`): option validation, probe parser, argument builders, `planJob`. Browser shell (`src/lib/ffmpeg.ts`, `src/scripts/tool-ui.ts`): runs attempts, shows notes. Data (`src/data/*`): copy, options, next-steps. No server, no storage.
+Failure modes: probe unreadable (-> safe path or clear error), copy attempt fails (-> ladder), out of memory on phones (existing 150/500 MB limits), CDN down (existing integrity-checked loader, `PUBLIC_FFMPEG_BASE` override). See ADR-006.

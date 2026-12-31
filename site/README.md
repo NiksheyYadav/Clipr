@@ -28,6 +28,7 @@ Defaults (brand name, site URL, contact email) live in `site.config.json`. Envir
 | `PUBLIC_ADSENSE_CLIENT` | later | `ca-pub-…`. Ads stay completely off while empty |
 | `PUBLIC_ADSENSE_SLOT` | later | The ad unit id for the in-content slot |
 | `PUBLIC_CONSENT_MODE` | no | `google` (default: Google's certified consent message) or `banner` (own banner; ads load only after "Allow") |
+| `PUBLIC_INDEXNOW_KEY` | no | Overrides `indexnowKey` from `site.config.json` (see IndexNow below). The key is public by design |
 | `PUBLIC_FFMPEG_BASE` | no | Where the ffmpeg core is loaded from (default: jsDelivr, pinned version + SHA-384) |
 
 `npm run build:prod` refuses to build if the site URL is not a real `https://` address or the contact email is a placeholder.
@@ -44,6 +45,28 @@ The ffmpeg wasm (~32 MB) is **not** in the build: Cloudflare Pages rejects files
 verified against a pinned SHA-384 before use (`src/config.ts`). If you bump `@ffmpeg/core`, update the version in the URL *and* both hashes
 (commands in `.10x/adrs/004-...`).
 
+## Tools
+
+Video to MP3, Compress, Compress to a target size, Convert, MOV to MP4, MKV to MP4, Trim, Video to GIF, Resize, Audio converter. Three of them (MOV to MP4, MKV to MP4, target size) first look inside the file (`ffmpeg -i`, parsed by `parseProbe`) and then choose what to copy and what to re-encode. They are separate pages because they behave differently and have their own text; do not add more "X to Y" pages unless they do too (ADR-006).
+
+## IndexNow (tell Bing and friends about new pages)
+
+IndexNow reaches Bing, Yandex, Naver, Seznam and Yep. **Google does not use it**: for Google, submit the sitemap in Search Console. It cannot make indexing fast, it only tells those engines the pages exist.
+
+1. The key lives in `site.config.json` (`indexnowKey`). It is public on purpose: the site serves it at `/<key>.txt`, which is how IndexNow checks you own the site.
+2. After a production deploy: `npm run build && npm run indexnow` is a **dry run** (lists the URLs, sends nothing).
+3. When the site is live: `npm run indexnow -- --submit`. It first checks that `https://<your domain>/<key>.txt` really returns the key, then sends the sitemap URLs once.
+4. It refuses `PUBLIC_NOINDEX=1` builds, non-https and placeholder sites. Nothing is ever sent by the build or by CI. Run it again after you add pages.
+
+## Affiliate links (prepared, none live)
+
+No affiliate link is on the site. The places are ready:
+
+- **Guides:** set `affiliate: true` on a guide in `src/data/guides.ts`. A one-line disclosure then appears above the article, before any link. Put `rel="sponsored noopener"` on its affiliate links (a test fails if a guide has sponsored links but is not flagged).
+- **After a tool result:** add an entry for that tool in `src/data/next-steps.ts` (it is empty). It appears *under* the Download button with an "Affiliate link" label and the disclosure; links are `rel="sponsored noopener noreferrer"`. Invalid entries (not https, empty text) are never shown.
+- The privacy page gets an "Affiliate links" section automatically as soon as any guide or next step is an affiliate one.
+- Check the affiliate programme's own rules, and keep ad placements away from the Download button (AdSense forbids placements that cause accidental clicks).
+
 ## Launch checklist
 
 - [x] Brand name (Clipune) and contact email (hello@nikshey.xyz) are set in `site.config.json`
@@ -57,6 +80,9 @@ verified against a pinned SHA-384 before use (`src/config.ts`). If you bump `@ff
 - [ ] Keep ads away from the Process/Download buttons (accidental clicks violate AdSense policy: the one slot is below the tool)
 
 ## Adding a tool
+
+(Write the unit tests first: the pure builders in `src/lib/tools.ts` are tested in `tests/`, and every tool gets an end-to-end case with a real file in `e2e/run.mjs`.)
+
 
 1. Add the ffmpeg arguments builder to `src/lib/tools.ts` with unit tests.
 2. Add its page copy/options to `src/data/tools.ts` (a page is generated automatically).

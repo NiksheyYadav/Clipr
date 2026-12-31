@@ -2,7 +2,8 @@
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile } from '@ffmpeg/util';
 import { FFMPEG } from '../config';
-import type { Job } from './tools';
+import { runAttempts } from './attempts';
+import { isProbePlan, parseProbe, type Job, type Probe, type ProbePlan } from './tools';
 
 let ffmpeg: FFmpeg | null = null;
 let loading: Promise<FFmpeg> | null = null;
@@ -62,30 +63,46 @@ export function cancelJob() {
   loading = null;
 }
 
-export async function runJob(file: File, job: Job, cb: { onStatus?: (m: string, f?: number) => void; onProgress?: (f: number) => void }): Promise<Blob> {
+/** Reads what is inside a file already written to ffmpeg's file system, from the log of `ffmpeg -i`. null if nothing could be read. */
+export async function probeInput(ff: FFmpeg, inputName: string): Promise<Probe | null> {
+  const lines: string[] = [];
+  const onLog = ({ message }: { message: string }) => lines.push(message);
+  ff.on('log', onLog);
+  try { await ff.exec(['-hide_banner', '-i', inputName]); } catch { /* it exits non-zero because there is no output file; the log is what we want */ }
+  finally { ff.off('log', onLog); }
+  const probe = parseProbe(lines.join('\n'));
+  return probe.video.length || probe.audio.length ? probe : null;
+}
+
+/** Runs a job (or a plan that needs the probe first). Resolves with the file and the notes the user should read. */
+export async function runJob(file: File, planned: Job | ProbePlan, cb: { onStatus?: (m: string, f?: number) => void; onProgress?: (f: number) => void }): Promise<{ blob: Blob; notes: string[] }> {
   const ff = await getFfmpeg(cb.onStatus);
   const onProgress = ({ progress }: { progress: number }) => cb.onProgress?.(Math.max(0, Math.min(1, progress)));
   ff.on('progress', onProgress);
   const remove = async (name: string) => { try { await ff.deleteFile(name); } catch { /* not there */ } };
+  let outputName = 'output.mp4';
   try {
     cb.onStatus?.('Reading your file…');
-    await ff.writeFile(job.inputName, await fetchFile(file));
+    await ff.writeFile(planned.inputName, await fetchFile(file));
+    let job: Job;
+    if (isProbePlan(planned)) {
+      cb.onStatus?.('Looking inside your video…');
+      job = planned.build(await probeInput(ff, planned.inputName));
+    } else job = planned;
+    outputName = job.outputName;
     cb.onStatus?.('Working… this can take a while for long videos. Keep this tab open.');
-    let code = await ff.exec(['-y', ...job.args]);
-    if (code !== 0 && job.fallbackArgs) {
-      await remove(job.outputName);
-      cb.onStatus?.('Converting with a different method…');
-      code = await ff.exec(['-y', ...job.fallbackArgs]);
-    }
+    const { code, notes } = await runAttempts(job, (args) => ff.exec(args), {
+      beforeFallback: async () => { await remove(job.outputName); cb.onStatus?.('Converting with a different method…'); },
+    });
     if (code !== 0) throw new Error('This file could not be processed. It may be damaged or use an unsupported format.');
     const data = (await ff.readFile(job.outputName)) as Uint8Array;
     if (!data.length) throw new Error('The result was empty. Try different settings.');
-    return new Blob([data.slice().buffer], { type: job.mime });
+    return { blob: new Blob([data.slice().buffer], { type: job.mime }), notes };
   } catch (e) {
     if (!ffmpeg) throw new Cancelled('Cancelled'); // terminate() rejects pending calls
     throw e;
   } finally {
     ff.off('progress', onProgress);
-    if (ffmpeg) { await remove(job.inputName); await remove(job.outputName); }
+    if (ffmpeg) { await remove(planned.inputName); await remove(outputName); }
   }
 }

@@ -6,6 +6,8 @@ export const SITE = {
   name: import.meta.env.PUBLIC_SITE_NAME ?? base.name,
   url: import.meta.env.PUBLIC_SITE_URL ?? base.url,
   contactEmail: import.meta.env.PUBLIC_CONTACT_EMAIL ?? base.contactEmail,
+  // IndexNow key (public by design: it is served at /<key>.txt). Used by scripts/indexnow.mjs.
+  indexnowKey: import.meta.env.PUBLIC_INDEXNOW_KEY ?? base.indexnowKey,
   tagline: 'Free online video & audio tools that run in your browser. Your files never leave your device.',
   // AdSense publisher id, like "ca-pub-1234567890123456". Ads stay off while this is empty.
   adsenseClient: import.meta.env.PUBLIC_ADSENSE_CLIENT ?? '',

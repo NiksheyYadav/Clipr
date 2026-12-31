@@ -30,3 +30,6 @@ footer.site{border-top:1px solid var(--line);padding:22px 0;color:var(--muted);f
 .hidden{display:none!important}.sr{position:absolute;left:-9999px}
 .privacy-badge{display:inline-block;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:.85rem;color:var(--muted)}
 .foot-tools{margin:0 0 10px}.foot-tools a{display:inline-block;margin-bottom:4px}
+
+.next-step{margin-top:20px;padding:14px 16px;border:1px dashed var(--line);border-radius:10px;font-size:.95rem}.next-step .label{margin:0 0 6px;font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted,#667)}.next-step .fine{font-size:.8rem;color:var(--muted,#667)}
+.disclosure{padding:10px 14px;border-left:4px solid var(--brand);background:rgba(34,87,245,.06);font-size:.92rem}

@@ -1,8 +1,10 @@
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
+import { readFileSync } from 'node:fs';
 
-// PUBLIC_SITE_URL must be the real production URL (canonical links, sitemap).
-const site = process.env.PUBLIC_SITE_URL || 'https://example.com';
+// The sitemap must use the same address as the canonical links (src/config.ts): site.config.json by default, PUBLIC_SITE_URL to override (test deploys).
+const base = JSON.parse(readFileSync(new URL('./site.config.json', import.meta.url), 'utf8'));
+const site = process.env.PUBLIC_SITE_URL || base.url;
 
 export default defineConfig({
   site,
